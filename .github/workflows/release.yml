@@ -54,7 +54,10 @@ jobs:
       - run: vp run lint
       - run: vp run build
       # Each integration test selects its own temporary HOME and XDG config directory.
-      - run: vp env exec -- env -u XDG_CONFIG_HOME npm test
+      - name: Test with isolated global configurations
+        run: |
+          runtime=$(vp node -p 'process.execPath')
+          env -u XDG_CONFIG_HOME "$runtime" ./node_modules/vitest/vitest.mjs run
       - run: deno publish --dry-run --no-lock
 
       - name: Publish missing registry versions
