@@ -1,93 +1,93 @@
 name: Release
 
 on:
+  push:
+    tags: ['v*']
   workflow_dispatch:
     inputs:
       version:
-        description: 'Version to publish (must match package.json, for example 1.2.3)'
+        description: Existing release tag version, without the v prefix
         required: true
         type: string
 
 permissions:
-  contents: write
-  id-token: write
+  contents: read
+
+env:
+  RELEASE_TAG: ${{ github.event_name == 'push' && github.ref_name || format('v{0}', inputs.version) }}
+
+concurrency:
+  group: release-${{ github.event_name == 'push' && github.ref_name || format('v{0}', inputs.version) }}
+  cancel-in-progress: false
 
 jobs:
   publish:
     runs-on: ubuntu-latest
-    env:
-      VERSION: ${{ inputs.version }}
+    permissions:
+      contents: read
+      id-token: write
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 0
-
-      - uses: actions/setup-node@v4
+          ref: refs/tags/${{ env.RELEASE_TAG }}
+          persist-credentials: false
+      - uses: voidzero-dev/setup-vp@v1.22.0
         with:
-          node-version: 24
-          cache: npm
-          registry-url: 'https://registry.npmjs.org'
-
-      - name: Validate version
-        run: |
-          PACKAGE_VERSION=$(node -p "JSON.parse(require('node:fs').readFileSync('package.json', 'utf8')).version")
-          JSR_VERSION=$(node -p "require('./jsr.json').version")
-          if [ "$PACKAGE_VERSION" != "$VERSION" ] || [ "$JSR_VERSION" != "$VERSION" ]; then
-            echo "Release version $VERSION must match package.json and jsr.json"
-            exit 1
-          fi
-
-      - run: npm ci
-      - run: npm run lint
-      - run: npm run test
-      - run: npm run build
+          node-version: '24'
+          run-install: false
       - uses: denoland/setup-deno@v2
         with:
           deno-version: v2.x
+
+      - name: Check package identities and tag
+        run: |
+          vp node --input-type=module <<'JS'
+          import assert from 'node:assert/strict'
+          import { readFileSync } from 'node:fs'
+          for (const file of ['package.json', 'jsr.json']) {
+            const { name, version } = JSON.parse(readFileSync(file, 'utf8'))
+            assert.equal(name, '@qcksys/agent-cli', file)
+            assert.equal('v' + version, process.env.RELEASE_TAG, file)
+          }
+          JS
+      - run: vp env exec -- npm ci
+      - run: vp run lint
+      - run: vp run build
+      - run: vp run test
       - run: deno publish --dry-run --no-lock
 
-      - name: Publish to npm
+      - name: Publish missing registry versions
         run: |
-          if [ "$(npm view "@qcksys/agent-cli@$VERSION" version)" != "$VERSION" ]; then
-            npm publish --access public
-          fi
+          version="${RELEASE_TAG#v}"
+          for registry in npm jsr; do
+            case "$registry" in
+              npm) url="https://registry.npmjs.org/@qcksys/agent-cli/$version" ;;
+              jsr) url="https://api.jsr.io/scopes/qcksys/packages/agent-cli/versions/$version" ;;
+            esac
+            status=$(curl --silent --show-error --retry 3 --output /dev/null --write-out '%{http_code}' "$url")
+            case "$status" in
+              200) echo "$registry already serves $version" ;;
+              404)
+                if [ "$registry" = npm ]; then
+                  vp env exec -- npm publish --access public --provenance
+                else
+                  deno publish --no-lock
+                fi ;;
+              *) echo "Registry check for $registry returned HTTP $status" >&2; exit 1 ;;
+            esac
+          done
+
+  github-release:
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Create the GitHub release for the published tag
         env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-
-      - name: Publish to JSR
-        run: deno publish --no-lock
-
-      - name: Extract changelog notes
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
         run: |
-          awk -v version="$VERSION" '
-            BEGIN { in_section=0 }
-            $0 ~ "^## \\[" version "\\]" { in_section=1; next }
-            in_section && $0 ~ "^## \\[" { exit }
-            in_section { print }
-          ' CHANGELOG.md > release-notes.md
-          if [ ! -s release-notes.md ]; then
-            echo "Release v$VERSION" > release-notes.md
-            echo "" >> release-notes.md
-            echo "See CHANGELOG.md for details." >> release-notes.md
-          fi
-
-      - name: Create git tag
-        run: |
-          TAG="v$VERSION"
-          if git rev-parse "$TAG" >/dev/null 2>&1; then
-            echo "Tag $TAG already exists locally."
-          else
-            git tag "$TAG"
-          fi
-          git push origin "$TAG"
-
-      - name: Create GitHub release
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          TAG="v$VERSION"
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release edit "$TAG" --title "$TAG" --notes-file release-notes.md
-          else
-            gh release create "$TAG" --title "$TAG" --notes-file release-notes.md
+          if ! gh release view "$RELEASE_TAG" >/dev/null; then
+            gh release create "$RELEASE_TAG" --verify-tag --title "$RELEASE_TAG" --generate-notes
           fi

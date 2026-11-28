@@ -16,7 +16,7 @@ Instructions for AI coding agents working on the `@qcksys/agent-cli` project.
 - **Tests:** Vitest
 - **CLI Framework:** Commander.js
 - **Prompts:** @clack/prompts
-- **Package Manager:** npm
+- **JavaScript tooling:** Always use Vite+ (`vp`) for Node.js, dependencies, scripts, and CLI tools. Preserve the npm lockfile. Use `vp exec` for project binaries and `vp dlx` for one-off tools.
 
 ## Project Structure
 
@@ -56,20 +56,20 @@ agents/
 ### Setup
 
 ```bash
-npm install
-npm run build
-npm link
+vp install
+vp run build
+vp link
 ```
 
 ### Development Commands
 
 ```bash
-npm run dev -- <command>          # Run CLI in dev mode
-npm run build                     # Compile TypeScript
-npm test                          # Run all tests
-npm test tests/sync.test.ts       # Run specific test
-npm test -- --watch               # Watch mode
-npm run lint                      # Run ESLint
+vp run dev -- <command>           # Run CLI in dev mode
+vp run build                      # Compile TypeScript
+vp run test                       # Run all tests
+vp exec vitest run tests/sync.test.ts
+vp exec vitest --watch
+vp run lint                       # Run ESLint
 ```
 
 ### Testing
@@ -338,13 +338,10 @@ If a test is flaky (timing-dependent):
 
 ## Release Process
 
-(For maintainers only - see `.docs-internal/PUBLISHING.md`)
-
-1. Update CHANGELOG.md
-2. Bump version: `npm version patch|minor|major`
-3. Build and test: `npm run build && npm test`
-4. Publish: `npm publish --access public`
-5. Create GitHub release with tag
+1. Update CHANGELOG.md and set the same version in package.json, package-lock.json and jsr.json.
+2. Run `vp run lint`, `vp run build` and `vp run test`.
+3. Commit, tag the commit `v<version>` and push the tag. The Release workflow publishes to npm and JSR through GitHub OIDC and creates the GitHub release.
+4. To retry, dispatch the Release workflow with the existing tag's version. It skips registry versions already published.
 
 ## Common Pitfalls
 

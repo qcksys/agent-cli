@@ -7,6 +7,7 @@ Deliver correct, maintainable changes with minimal risk.
 - Never commit secrets.
 
 ## Engineering Rules
+- Always use Vite+ (`vp`) for JavaScript and TypeScript. Use `vp install` for dependencies, `vp run <script>` for project scripts, `vp exec` for local binaries, and `vp dlx` for one-off tools. Keep the project's lockfile.
 - Validate changes with relevant checks before final delivery.
 - Surface assumptions and edge cases explicitly.
 - Prefer reversible changes and deterministic outputs.
