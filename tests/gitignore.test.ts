@@ -1,7 +1,7 @@
 import os from 'node:os'
 import path from 'node:path'
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { runInit } from '../src/commands/init.js'
 import { loadAgentsConfig, saveAgentsConfig } from '../src/core/config.js'
 import { cleanupManagedGitignore, ensureProjectGitignore } from '../src/core/gitignore.js'
@@ -10,12 +10,25 @@ import { performSync } from '../src/core/sync.js'
 const tempDirs: string[] = []
 
 afterEach(async () => {
+  vi.unstubAllEnvs()
   for (const dir of tempDirs.splice(0, tempDirs.length)) {
     await rm(dir, { recursive: true, force: true })
   }
 })
 
 describe('gitignore management', () => {
+  it('preserves the user-wide Git ignore file during global sync and cleanup', async () => {
+    const dir = await mkdtemp(path.join(os.tmpdir(), 'agents-global-ignore-'))
+    tempDirs.push(dir)
+    vi.stubEnv('AGENTS_HOME_DIR', dir)
+    const file = path.join(dir, '.gitignore')
+    const original = '# Personal rules\r\n\r\n.codex/\r\n'
+    await writeFile(file, original)
+    expect(await ensureProjectGitignore(dir, 'source-only')).toBe(false)
+    expect(await cleanupManagedGitignore(dir)).toBe(false)
+    expect(await readFile(file, 'utf8')).toBe(original)
+  })
+
   it('removes source-only managed entries when sync mode switches to commit-generated', async () => {
     const projectRoot = await mkdtemp(path.join(os.tmpdir(), 'agents-gitignore-'))
     tempDirs.push(projectRoot)

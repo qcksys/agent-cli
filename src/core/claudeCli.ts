@@ -69,7 +69,7 @@ export async function readClaudeScopeServerNames(
   prefix: string,
 ): Promise<string[] | null> {
   // Claude's project keys on Windows are not verified; the CLI stays the source there.
-  if (process.platform === 'win32') return null
+  if (process.platform === 'win32' && scope === 'local') return null
 
   let config: unknown
   try {

@@ -47,7 +47,7 @@ describe('claude config reader', () => {
     await mkdir(project)
     vi.stubEnv('CLAUDE_CONFIG_DIR', path.join(dir, 'config'))
     await mkdir(path.join(dir, 'config'))
-    await writeFile(path.join(dir, 'config', '.claude.json'), content.replaceAll('PROJECT', await realpath(project)))
+    await writeFile(path.join(dir, 'config', '.claude.json'), content.replaceAll('"PROJECT"', JSON.stringify(await realpath(project))))
     return { dir, project }
   }
 
@@ -57,6 +57,10 @@ describe('claude config reader', () => {
       projects: { PROJECT: { mcpServers: { agents__fetch: {}, manual: {} } } }
     }))
     expect(await readClaudeScopeServerNames(project, 'user', 'agents__abc__')).toEqual(['agents__abc__docs'])
+    if (process.platform === 'win32') {
+      expect(await readClaudeScopeServerNames(project, 'local', 'agents__')).toBeNull()
+      return
+    }
     expect(await readClaudeScopeServerNames(project, 'local', 'agents__')).toEqual(['agents__fetch'])
     // Claude keys a project by its resolved path, so a symlinked root finds the same entry.
     await symlink(project, path.join(dir, 'link'))
@@ -65,7 +69,7 @@ describe('claude config reader', () => {
 
   it('treats a project without registrations as empty', async () => {
     const { project } = await setup(JSON.stringify({ projects: {} }))
-    expect(await readClaudeScopeServerNames(project, 'local', 'agents__')).toEqual([])
+    expect(await readClaudeScopeServerNames(project, 'local', 'agents__')).toEqual(process.platform === 'win32' ? null : [])
     expect(await readClaudeScopeServerNames(project, 'user', 'agents__')).toEqual([])
   })
 

@@ -9,6 +9,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - No changes yet.
 
+## [0.9.6] - 2026-11-28
+
+- Global sync and cleanup preserve the user's Git ignore file.
+- On Windows, global drift checks read Claude Code's user registrations directly, avoiding timeouts while Claude health-checks each server.
+- Release tags publish to npm and JSR through GitHub Actions. The generated agent instructions specify Vite+ for JavaScript and TypeScript.
+
 ## [0.9.5] - 2026-11-28
 
 - First qcksys release, based on upstream 0.9.4. The npm and JSR packages share the

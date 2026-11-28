@@ -2,6 +2,7 @@ import path from 'node:path'
 import { readFile } from 'node:fs/promises'
 import type { SyncMode } from '../types.js'
 import { pathExists, removeIfExists, writeTextAtomic } from './fs.js'
+import { isHomeDirectory } from './paths.js'
 import { SKILL_BRIDGE_GITIGNORE_ENTRIES } from './skills.js'
 
 const BASE_MANAGED_ENTRIES = ['.agents/local.json', '.agents/generated/', '.agents/agents.json.*.bak', '.agents/plugin-data/']
@@ -31,6 +32,7 @@ const SOURCE_ONLY_ENTRIES = [
 // A skill bridge is different: that directory is created by the sync and belongs to it.
 
 export async function ensureProjectGitignore(projectRoot: string, syncMode: SyncMode): Promise<boolean> {
+  if (isHomeDirectory(projectRoot)) return false
   const gitignorePath = path.join(projectRoot, '.gitignore')
   const exists = await pathExists(gitignorePath)
   const content = exists ? await readFile(gitignorePath, 'utf8') : ''
@@ -63,6 +65,7 @@ export async function ensureProjectGitignore(projectRoot: string, syncMode: Sync
 }
 
 export async function cleanupManagedGitignore(projectRoot: string): Promise<boolean> {
+  if (isHomeDirectory(projectRoot)) return false
   const gitignorePath = path.join(projectRoot, '.gitignore')
   if (!(await pathExists(gitignorePath))) return false
 
