@@ -1,5 +1,5 @@
 /**
- * Unified UI module for @agents-dev/cli
+ * Unified UI module for @qcksys/agent-cli
  *
  * Provides consistent formatting, colors, and symbols across all commands.
  * Features:

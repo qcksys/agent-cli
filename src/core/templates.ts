@@ -1,12 +1,8 @@
 import path from 'node:path'
-import { lstat, readFile } from 'node:fs/promises'
-import { fileURLToPath } from 'node:url'
+import { lstat } from 'node:fs/promises'
+import templates from '../generated/templates.json' with { type: 'json' }
 import { ensureDir, pathExists, writePrivateTextAtomic, writeTextAtomic } from './fs.js'
 import { getProjectPaths } from './paths.js'
-
-const __filename = fileURLToPath(import.meta.url)
-const __dirname = path.dirname(__filename)
-const TEMPLATE_ROOT = path.resolve(__dirname, '../../templates/agents')
 
 export async function scaffoldBaseTemplates(
   projectRoot: string,
@@ -17,20 +13,20 @@ export async function scaffoldBaseTemplates(
   await ensureDir(paths.generatedDir)
   await ensureDir(paths.agentsSkillsDir)
 
-  const pairs: Array<{ from: string; to: string }> = [
-    { from: path.join(TEMPLATE_ROOT, 'AGENTS.md'), to: paths.rootAgentsMd },
-    { from: path.join(TEMPLATE_ROOT, 'README.md'), to: paths.agentsReadme },
-    { from: path.join(TEMPLATE_ROOT, 'skills', 'README.md'), to: path.join(paths.agentsSkillsDir, 'README.md') },
+  const pairs: Array<{ from: keyof typeof templates; to: string }> = [
+    { from: 'AGENTS.md', to: paths.rootAgentsMd },
+    { from: 'README.md', to: paths.agentsReadme },
+    { from: 'skills/README.md', to: path.join(paths.agentsSkillsDir, 'README.md') },
     {
-      from: path.join(TEMPLATE_ROOT, 'skills', 'skill-guide', 'SKILL.md'),
+      from: 'skills/skill-guide/SKILL.md',
       to: path.join(paths.agentsSkillsDir, 'skill-guide', 'SKILL.md')
     },
     {
-      from: path.join(TEMPLATE_ROOT, 'skills', 'docs-research', 'SKILL.md'),
+      from: 'skills/docs-research/SKILL.md',
       to: path.join(paths.agentsSkillsDir, 'docs-research', 'SKILL.md')
     },
     {
-      from: path.join(TEMPLATE_ROOT, 'skills', 'mcp-troubleshooting', 'SKILL.md'),
+      from: 'skills/mcp-troubleshooting/SKILL.md',
       to: path.join(paths.agentsSkillsDir, 'mcp-troubleshooting', 'SKILL.md')
     }
   ]
@@ -54,7 +50,7 @@ export async function scaffoldBaseTemplates(
     }
     await ensureDir(path.dirname(pair.to))
     // Replace the destination inode rather than following a user's symlink.
-    await writeTextAtomic(pair.to, await readFile(pair.from, 'utf8'))
+    await writeTextAtomic(pair.to, templates[pair.from])
     changed.push(path.relative(projectRoot, pair.to) || pair.to)
   }
 

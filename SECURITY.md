@@ -3,7 +3,7 @@
 ## Reporting a vulnerability
 
 Use GitHub's private vulnerability reporting on
-[this repository](https://github.com/amtiYo/agents/security/advisories/new). Please do not
+[this repository](https://github.com/qcksys/agent-cli/security/advisories/new). Please do not
 open a public issue for something exploitable.
 
 Include what you ran, what happened, and what you expected. A minimal `.agents/agents.json`

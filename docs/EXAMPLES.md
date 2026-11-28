@@ -196,7 +196,7 @@ PS1='$(agents_prompt) '"$PS1"
 
 ## More Examples?
 
-[Open a discussion](https://github.com/amtiYo/agents/discussions) and share your workflow!
+[Open an issue](https://github.com/qcksys/agent-cli/issues) and share your workflow!
 
 ---
 

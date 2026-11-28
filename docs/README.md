@@ -27,4 +27,4 @@ See [CONTRIBUTING.md](../CONTRIBUTING.md)
 
 ---
 
-**Questions?** [Issues](https://github.com/amtiYo/agents/issues) | [Discussions](https://github.com/amtiYo/agents/discussions)
+**Questions?** [Issues](https://github.com/qcksys/agent-cli/issues)

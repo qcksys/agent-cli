@@ -73,6 +73,8 @@ describe('update checks', () => {
     })
 
     expect(result.latestVersion).toBe('99.99.99')
+    expect(fetch).toHaveBeenCalledWith('https://registry.npmjs.org/@qcksys/agent-cli/latest', expect.anything())
+    expect(result.upgradeCommand).toBe('npm install -g @qcksys/agent-cli@latest')
     expect(result.isOutdated).toBe(true)
     expect(result.source).toBe('network')
 

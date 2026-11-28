@@ -1,10 +1,10 @@
 # AGENTS.md
 
-Instructions for AI coding agents working on the `@agents-dev/cli` project.
+Instructions for AI coding agents working on the `@qcksys/agent-cli` project.
 
 ## Project Overview
 
-**@agents-dev/cli** is a CLI tool that provides a practical standard layer for multi-LLM development. It solves the configuration fragmentation problem by syncing MCP servers, skills and instructions across 18 AI coding tools from a single source of truth, and packages the result as an Agent Plugins bundle.
+**@qcksys/agent-cli** is a CLI tool that provides a practical standard layer for multi-LLM development. It solves the configuration fragmentation problem by syncing MCP servers, skills and instructions across 18 AI coding tools from a single source of truth, and packages the result as an Agent Plugins bundle.
 
 **Key Principle:** One `.agents/` folder syncs to all tools. Add an MCP server once, it appears everywhere.
 

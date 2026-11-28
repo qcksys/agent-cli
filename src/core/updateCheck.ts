@@ -5,14 +5,14 @@ import { acquireSyncLock } from './syncLock.js'
 import type { UpdateCheckMetadata } from '../types.js'
 import * as ui from './ui.js'
 
-const NPM_LATEST_URL = 'https://registry.npmjs.org/@agents-dev/cli/latest'
+const NPM_LATEST_URL = 'https://registry.npmjs.org/@qcksys/agent-cli/latest'
 const DEFAULT_TIMEOUT_MS = 5000
 const STARTUP_TIMEOUT_MS = 1200
 const STARTUP_RECHECK_MS = 6 * 60 * 60 * 1000
 const DEFAULT_REGISTRY_FETCH_RETRIES = 1
 const STARTUP_FETCH_RETRIES = 0
 
-export const UPGRADE_COMMAND = 'npm install -g @agents-dev/cli@latest'
+export const UPGRADE_COMMAND = 'npm install -g @qcksys/agent-cli@latest'
 
 type UpdateSource = 'network' | 'cache' | 'cache-stale' | 'unavailable'
 type StorageKind = 'project-local' | 'global'

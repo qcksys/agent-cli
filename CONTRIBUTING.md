@@ -6,8 +6,8 @@ Thanks for your interest! Here's how to help.
 
 | Type | Action |
 |:-----|:-------|
-| 🐛 **Bug** | [Open an issue](https://github.com/amtiYo/agents/issues) with steps to reproduce |
-| 💡 **Feature** | [Start a discussion](https://github.com/amtiYo/agents/discussions) to propose it |
+| 🐛 **Bug** | [Open an issue](https://github.com/qcksys/agent-cli/issues) with steps to reproduce |
+| 💡 **Feature** | [Open an issue](https://github.com/qcksys/agent-cli/issues) to propose it |
 | 📖 **Docs** | Fix typos or add examples via PR |
 | 💻 **Code** | Follow the workflow below |
 
@@ -158,8 +158,7 @@ Found a vulnerability? **Email us instead of opening a public issue.**
 
 ## Getting Help
 
-- 💬 [GitHub Discussions](https://github.com/amtiYo/agents/discussions)
-- 🐛 [GitHub Issues](https://github.com/amtiYo/agents/issues)
+- 🐛 [GitHub Issues](https://github.com/qcksys/agent-cli/issues)
 
 ## License
 

@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - No changes yet.
 
+## [0.9.5] - 2026-11-28
+
+- First qcksys release, based on upstream 0.9.4. The npm and JSR packages share the
+  `@qcksys/agent-cli` name, CLI implementation and scaffold templates.
+
 ## [0.9.4] - 2026-11-10
 
 ### Added

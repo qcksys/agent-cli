@@ -3,9 +3,9 @@
 <p align="center"><strong>One config to rule them all.</strong><br/>Practical standard layer for multi-LLM development.</p>
 
 <p align="center">
-  <a href="https://www.npmjs.com/package/@agents-dev/cli"><img src="https://img.shields.io/npm/v/@agents-dev/cli?style=for-the-badge&logo=npm&logoColor=white&labelColor=0f172a&color=e11d48" alt="npm version"></a>
-  <a href="https://www.npmjs.com/package/@agents-dev/cli"><img src="https://img.shields.io/npm/dt/@agents-dev/cli?style=for-the-badge&logo=npm&logoColor=white&labelColor=0f172a&color=2563eb" alt="downloads"></a>
-  <a href="https://www.npmjs.com/package/@agents-dev/cli"><img src="https://img.shields.io/node/v/@agents-dev/cli?style=for-the-badge&logo=node.js&logoColor=white&labelColor=0f172a&color=10b981" alt="node version"></a>
+  <a href="https://www.npmjs.com/package/@qcksys/agent-cli"><img src="https://img.shields.io/npm/v/@qcksys/agent-cli?style=for-the-badge&logo=npm&logoColor=white&labelColor=0f172a&color=e11d48" alt="npm version"></a>
+  <a href="https://www.npmjs.com/package/@qcksys/agent-cli"><img src="https://img.shields.io/npm/dt/@qcksys/agent-cli?style=for-the-badge&logo=npm&logoColor=white&labelColor=0f172a&color=2563eb" alt="downloads"></a>
+  <a href="https://www.npmjs.com/package/@qcksys/agent-cli"><img src="https://img.shields.io/node/v/@qcksys/agent-cli?style=for-the-badge&logo=node.js&logoColor=white&labelColor=0f172a&color=10b981" alt="node version"></a>
   <a href="https://www.apache.org/licenses/LICENSE-2.0"><img src="https://img.shields.io/badge/license-Apache%202.0-334155?style=for-the-badge&labelColor=0f172a" alt="license"></a>
 </p>
 
@@ -42,15 +42,23 @@ Add a server by hand and you write it 18 times, then watch the copies drift apar
 
 ## Quick Start
 
+This is the qcksys fork of [amtiYo/agents](https://github.com/amtiYo/agents). Both registries ship the same CLI.
+
 ```bash
 # 1. Install
-npm install -g @agents-dev/cli
+npm install -g @qcksys/agent-cli
 
 # 2. Interactive setup — picks integrations, adds MCP servers, syncs everything
 agents start
 
 # 3. Re-sync whenever config changes
 agents sync
+```
+
+To run the JSR package with Deno:
+
+```bash
+deno run -A jsr:@qcksys/agent-cli --help
 ```
 
 `.agents/agents.json` is now the single source of truth. `agents sync --check` exits `2` when a tool config has drifted, so it works as a CI gate.

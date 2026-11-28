@@ -1,0 +1,10 @@
+{
+  "name": "@qcksys/agent-cli",
+  "version": "0.9.5",
+  "license": "Apache-2.0",
+  "exports": "./cli.ts",
+  "publish": {
+    "include": ["cli.ts", "dist/**/*.js", "dist/generated/templates.json", "package.json", "jsr.json", "README.md", "docs/screenshot.jpg", "LICENSE", "NOTICE"],
+    "exclude": ["!dist/"]
+  }
+}
