@@ -53,7 +53,8 @@ jobs:
       - run: vp env exec -- npm ci
       - run: vp run lint
       - run: vp run build
-      - run: vp run test
+      # Each integration test selects its own temporary HOME and XDG config directory.
+      - run: vp env exec -- env -u XDG_CONFIG_HOME npm test
       - run: deno publish --dry-run --no-lock
 
       - name: Publish missing registry versions
