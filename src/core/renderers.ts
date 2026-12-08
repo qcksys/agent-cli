@@ -90,7 +90,9 @@ export function renderMcpToml(servers: ResolvedMcpServer[], options: TomlRenderO
     }
     lines.push('')
 
-    if (server.env && Object.keys(server.env).length > 0) {
+    // env belongs to the process a stdio server spawns. Codex rejects the whole config when
+    // a URL server has an env table, and writing it would also copy the values into the file.
+    if (server.transport === 'stdio' && server.env && Object.keys(server.env).length > 0) {
       lines.push(`[mcp_servers.${quoteTomlKey(server.name)}.env]`)
       for (const key of Object.keys(server.env).sort()) {
         lines.push(`${quoteTomlKey(key)} = "${escapeToml(server.env[key])}"`)

@@ -60,6 +60,40 @@ describe('renderers', () => {
     expect(() => TOML.parse(rendered.content)).not.toThrow()
   })
 
+  it('writes env only for stdio servers, since Codex rejects env on a URL server', () => {
+    const rendered = renderCodexToml([
+      {
+        name: 'local',
+        transport: 'stdio',
+        command: 'node',
+        args: ['server.js'],
+        env: { API_KEY: 'stdio-secret' }
+      },
+      {
+        name: 'remote',
+        transport: 'http',
+        url: 'http://127.0.0.1:3000/mcp',
+        env: { CONNECTION_STRING: 'remote-secret' }
+      },
+      {
+        name: 'legacy',
+        transport: 'sse',
+        url: 'http://127.0.0.1:3001/sse',
+        env: { CONNECTION_STRING: 'sse-secret' }
+      }
+    ])
+
+    expect(rendered.content).toContain('[mcp_servers."local".env]')
+    expect(rendered.content).toContain('"API_KEY" = "stdio-secret"')
+    expect(rendered.content).not.toContain('[mcp_servers."remote".env]')
+    expect(rendered.content).not.toContain('[mcp_servers."legacy".env]')
+    expect(rendered.content).not.toContain('remote-secret')
+    expect(rendered.content).not.toContain('sse-secret')
+
+    const parsed = TOML.parse(rendered.content) as { mcp_servers: Record<string, Record<string, unknown>> }
+    expect(parsed.mcp_servers.remote).toEqual({ url: 'http://127.0.0.1:3000/mcp', enabled: true })
+  })
+
   it('preserves unmanaged Codex settings while replacing the managed MCP block', () => {
     const existing = [
       'model = "custom-model"',

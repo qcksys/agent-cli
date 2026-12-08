@@ -7,7 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-- No changes yet.
+- Codex and Grok Build configs no longer get an `env` table for HTTP or SSE servers. Codex
+  refused to start with "env is not supported for streamable_http", and the env values,
+  which are often secrets, were copied into the generated file. Stdio servers keep their env.
 
 ## [0.9.6] - 2026-11-28
 
