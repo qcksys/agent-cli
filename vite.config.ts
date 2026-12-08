@@ -41,7 +41,9 @@ export default defineConfig({
   },
   // Oxlint defaults, with type-aware rules and type checking (tests included).
   lint: {
-    ignorePatterns: ["dist/**"],
+    // cli.ts is the JSR entry: it only imports dist/cli.mjs, which does not exist until
+    // `vp run build`, so type-checking it would make `vp check` depend on a build.
+    ignorePatterns: ["dist/**", "cli.ts"],
     options: {
       typeAware: true,
       typeCheck: true,
