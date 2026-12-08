@@ -6,6 +6,7 @@ import { runInit } from '../src/commands/init.js'
 import { loadAgentsConfig, saveAgentsConfig } from '../src/core/config.js'
 import { pathExists } from '../src/core/fs.js'
 import { performSync } from '../src/core/sync.js'
+import { symlinksSupported } from './support/symlinks.js'
 
 const tempDirs: string[] = []
 
@@ -58,7 +59,7 @@ describe('skills bridge sync', () => {
     expect(await pathExists(path.join(bridgeDir, 'old-skill'))).toBe(false)
   })
 
-  it('flattens nested skills into a physical Antigravity bridge', { timeout: 25000 }, async () => {
+  it.skipIf(!symlinksSupported)('flattens nested skills into a physical Antigravity bridge', { timeout: 25000 }, async () => {
     const projectRoot = await mkdtemp(path.join(os.tmpdir(), 'agents-antigravity-skills-'))
     tempDirs.push(projectRoot)
 
@@ -139,7 +140,7 @@ describe('skills bridge sync', () => {
     expect(await pathExists(bridgePath)).toBe(false)
   })
 
-  it('dereferences symlinked skills and linked files in the physical Antigravity bridge', { timeout: 25000 }, async () => {
+  it.skipIf(!symlinksSupported)('dereferences symlinked skills and linked files in the physical Antigravity bridge', { timeout: 25000 }, async () => {
     const projectRoot = await mkdtemp(path.join(os.tmpdir(), 'agents-antigravity-skills-'))
     tempDirs.push(projectRoot)
 
@@ -245,7 +246,9 @@ describe('skills bridge sync', () => {
   })
 
 
-  it('links the Kilo bridge in global mode instead of falling back to a copy', { timeout: 25000 }, async () => {
+  // Asserts a real symlink, which Windows refuses (EPERM) without Developer Mode; sync then
+  // falls back to a copy by design.
+  it.skipIf(!symlinksSupported)('links the Kilo bridge in global mode instead of falling back to a copy', { timeout: 25000 }, async () => {
     const fakeHome = await mkdtemp(path.join(os.tmpdir(), 'agents-skills-global-'))
     tempDirs.push(fakeHome)
     const previousHome = process.env.AGENTS_HOME_DIR

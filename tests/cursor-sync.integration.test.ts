@@ -75,9 +75,9 @@ describe('cursor sync idempotency', () => {
     }
     await saveAgentsConfig(projectRoot, config)
 
-    await writeCursorAgent(path.join(binDir, 'cursor-agent'), callLog)
+    await writeCursorAgent(binDir, callLog)
     previousPathEnv = process.env.PATH
-    process.env.PATH = `${binDir}:${previousPathEnv ?? ''}`
+    process.env.PATH = `${binDir}${path.delimiter}${previousPathEnv ?? ''}`
 
     const first = await performSync({
       projectRoot,
@@ -103,8 +103,34 @@ describe('cursor sync idempotency', () => {
   }, 15000)
 })
 
-async function writeCursorAgent(filePath: string, callLogPath: string): Promise<void> {
-  await mkdir(path.dirname(filePath), { recursive: true })
+/**
+ * Write a fake `cursor-agent` into binDir: a shell script, or on Windows a .cmd shim that
+ * forwards `%*` to a Node script, the way npm-installed CLIs are launched there.
+ */
+async function writeCursorAgent(binDir: string, callLogPath: string): Promise<void> {
+  await mkdir(binDir, { recursive: true })
+  if (process.platform === 'win32') {
+    const scriptPath = path.join(binDir, 'cursor-agent.cjs')
+    const script = [
+      "const { appendFileSync } = require('node:fs')",
+      'const args = process.argv.slice(2)',
+      `appendFileSync(${JSON.stringify(callLogPath)}, args.join(' ') + '\\n')`,
+      "if (args[0] === 'mcp' && args[1] === 'list') {",
+      "  console.log('docs: Error: Connection failed')",
+      "  console.log('fetch: ready')",
+      "  console.log('filesystem: ready')",
+      "  console.log('git: ready')",
+      '}'
+    ].join('\n')
+    await writeFile(scriptPath, `${script}\n`, 'utf8')
+    await writeFile(
+      path.join(binDir, 'cursor-agent.cmd'),
+      `@echo off\r\n"${process.execPath}" "${scriptPath}" %*\r\n`,
+      'utf8',
+    )
+    return
+  }
+  const filePath = path.join(binDir, 'cursor-agent')
   const script = [
     '#!/bin/sh',
     `echo "$@" >> "${callLogPath}"`,

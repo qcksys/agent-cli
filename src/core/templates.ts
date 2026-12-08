@@ -3,6 +3,7 @@ import { lstat } from 'node:fs/promises'
 import templates from '../generated/templates.json' with { type: 'json' }
 import { ensureDir, pathExists, writePrivateTextAtomic, writeTextAtomic } from './fs.js'
 import { getProjectPaths } from './paths.js'
+import { toChangedEntry } from './managedFiles.js'
 
 export async function scaffoldBaseTemplates(
   projectRoot: string,
@@ -51,12 +52,12 @@ export async function scaffoldBaseTemplates(
     await ensureDir(path.dirname(pair.to))
     // Replace the destination inode rather than following a user's symlink.
     await writeTextAtomic(pair.to, templates[pair.from])
-    changed.push(path.relative(projectRoot, pair.to) || pair.to)
+    changed.push(toChangedEntry(projectRoot, pair.to))
   }
 
   if (!(await pathExists(paths.agentsLocal))) {
     await writePrivateTextAtomic(paths.agentsLocal, '{\n  "mcpServers": {}\n}\n')
-    changed.push(path.relative(projectRoot, paths.agentsLocal) || paths.agentsLocal)
+    changed.push(toChangedEntry(projectRoot, paths.agentsLocal))
   }
 
   return { changed, warnings }

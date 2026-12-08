@@ -3,6 +3,7 @@ import { spawnSync } from 'node:child_process'
 import path from 'node:path'
 import { mkdir, mkdtemp, readFile, rename, rm, symlink, writeFile } from 'node:fs/promises'
 import { afterEach, describe, expect, it } from 'vitest'
+import { symlinksSupported } from './support/symlinks.js'
 import { runInit } from '../src/commands/init.js'
 import { runPluginExport } from '../src/commands/plugin.js'
 import { loadAgentsConfig, saveAgentsConfig } from '../src/core/config.js'
@@ -84,7 +85,7 @@ describe('agent plugin export', () => {
     expect(await pathExists(outDir)).toBe(false)
   })
 
-  it.each([false, true])('exports internal skill links portably (absolute=%s)', async absolute => {
+  it.skipIf(!symlinksSupported).each([false, true])('exports internal skill links portably (absolute=%s)', async absolute => {
     const projectRoot = await makeProject()
     const skill = path.join(projectRoot, '.agents/skills/links')
     await mkdir(skill, { recursive: true })
@@ -99,7 +100,7 @@ describe('agent plugin export', () => {
     await expect(importPlugin({ projectRoot: target, pluginDir: outDir })).resolves.toBeDefined()
   })
 
-  it('refuses to copy an escaping skill resource into an exported package', async () => {
+  it.skipIf(!symlinksSupported)('refuses to copy an escaping skill resource into an exported package', async () => {
     const projectRoot = await makeProject()
     const skill = path.join(projectRoot, '.agents/skills/leak')
     await mkdir(skill, { recursive: true })
@@ -281,7 +282,7 @@ describe('agent plugin import', () => {
     expect(after.mcp.servers['team-stack.legacy']?.transport).toBe('sse')
   })
 
-  it('keeps plugin runtime assets portable and usable after the source is deleted', async () => {
+  it.skipIf(!symlinksSupported)('keeps plugin runtime assets portable and usable after the source is deleted', async () => {
     const source = await makeProject()
     const pluginDir = path.join(source, 'dist/plugin')
     await exportPlugin({ projectRoot: source, outDir: pluginDir, name: 'runtime' })
@@ -318,7 +319,7 @@ describe('agent plugin import', () => {
     expect(result.stdout).toBe('bundled resource')
   })
 
-  it('rejects plugin assets linked outside the bundle before saving server definitions', async () => {
+  it.skipIf(!symlinksSupported)('rejects plugin assets linked outside the bundle before saving server definitions', async () => {
     const source = await makeProject()
     const pluginDir = path.join(source, 'dist/plugin')
     await exportPlugin({ projectRoot: source, outDir: pluginDir, name: 'escaping' })
@@ -393,7 +394,7 @@ describe('plugin export safety', () => {
     expect(await pathExists(path.join(outDir, 'plugin.json'))).toBe(false)
   })
 
-  it('resolves symlinked parents before validating a not-yet-existing output', async () => {
+  it.skipIf(!symlinksSupported)('resolves symlinked parents before validating a not-yet-existing output', async () => {
     const projectRoot = await makeProject()
     const alias = path.join(projectRoot, 'alias')
     await symlink(path.join(projectRoot, '.agents'), alias, 'dir')

@@ -2,6 +2,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { mkdtemp, mkdir, rm, symlink, writeFile } from 'node:fs/promises'
 import { afterEach, describe, expect, it } from 'vitest'
+import { symlinksSupported } from './support/symlinks.js'
 import { validateSkillsDirectory } from '../src/core/skillsValidation.js'
 
 const tempDirs: string[] = []
@@ -81,7 +82,7 @@ describe('skills validation', () => {
     expect(warnings.join(' ')).not.toContain('Antigravity')
   })
 
-  it('reports unreadable skill files without aborting validation', async () => {
+  it.skipIf(!symlinksSupported)('reports unreadable skill files without aborting validation', async () => {
     const root = await mkdtemp(path.join(os.tmpdir(), 'agents-skills-'))
     tempDirs.push(root)
     const skillDir = path.join(root, '.agents', 'skills', 'broken-skill')

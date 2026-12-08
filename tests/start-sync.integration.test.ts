@@ -2,6 +2,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { lstat, mkdtemp, readFile, readlink, rm, symlink, writeFile } from 'node:fs/promises'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { symlinksSupported } from './support/symlinks.js'
 import { runStart } from '../src/commands/start.js'
 import { runReset } from '../src/commands/reset.js'
 import { loadAgentsConfig, saveAgentsConfig } from '../src/core/config.js'
@@ -227,7 +228,7 @@ describe('start + sync flow', () => {
     expect(await readFile(path.join(projectRoot, 'AGENTS.md'), 'utf8')).toBe(originalContent)
   })
 
-  it('warns and skips overwrite when AGENTS.md is a symlink', async () => {
+  it.skipIf(!symlinksSupported)('warns and skips overwrite when AGENTS.md is a symlink', async () => {
     const projectRoot = await mkdtemp(path.join(os.tmpdir(), 'agents-start-symlink-'))
     const codexDir = await mkdtemp(path.join(os.tmpdir(), 'agents-codex-'))
     tempDirs.push(projectRoot, codexDir)

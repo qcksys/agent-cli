@@ -2,6 +2,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises'
 import { afterEach, expect, it } from 'vitest'
+import { symlinksSupported } from './support/symlinks.js'
 import { syncSkills } from '../src/core/skills.js'
 import { pathExists } from '../src/core/fs.js'
 
@@ -10,7 +11,7 @@ afterEach(async () => {
   await Promise.all(roots.splice(0).map(root => rm(root, { recursive: true, force: true })))
 })
 
-it.each(['skill', 'group'])('rejects an external %s directory before copying its contents', async kind => {
+it.skipIf(!symlinksSupported).each(['skill', 'group'])('rejects an external %s directory before copying its contents', async kind => {
   const root = await mkdtemp(path.join(os.tmpdir(), 'agents-skill-boundary-'))
   roots.push(root)
   const projectRoot = path.join(root, 'project')

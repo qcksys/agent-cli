@@ -3,6 +3,7 @@ import { createHash, randomUUID } from 'node:crypto'
 import { lstat, readdir, readFile, readlink, realpath, rename, stat, symlink } from 'node:fs/promises'
 import { copyDir, ensureDir, pathExists, removeIfExists, resolveDirectoryPath, writeTextAtomic } from './fs.js'
 import { getProjectPaths, type ProjectPathKey } from './paths.js'
+import { toChangedEntry } from './managedFiles.js'
 import { discoverSkills, type DiscoveredSkill, type SkillDiscoveryResult } from './skillsDiscovery.js'
 import type { IntegrationName } from '../types.js'
 
@@ -221,7 +222,7 @@ async function syncToolSkillsBridge(args: {
   if (!enabled) {
     const removed = await cleanupManagedBridge(bridgePath, expectedRelative, sourcePath)
     if (removed) {
-      changed.push(path.relative(projectRoot, bridgePath) || bridgePath)
+      changed.push(toChangedEntry(projectRoot, bridgePath))
       if (!check) {
         await removeIfExists(bridgePath)
       }
@@ -255,7 +256,7 @@ async function syncToolSkillsBridge(args: {
         const inSync = await skillDirectoriesEqual(sourcePath, bridgePath)
         if (inSync) return
 
-        changed.push(path.relative(projectRoot, bridgePath) || bridgePath)
+        changed.push(toChangedEntry(projectRoot, bridgePath))
         if (check) return
 
         await removeIfExists(bridgePath)
@@ -269,7 +270,7 @@ async function syncToolSkillsBridge(args: {
     }
   }
 
-  changed.push(path.relative(projectRoot, bridgePath) || bridgePath)
+  changed.push(toChangedEntry(projectRoot, bridgePath))
   if (check) return
 
   try {
@@ -396,7 +397,7 @@ async function syncAntigravitySkillsBridge(args: {
   if (!enabled) {
     const removed = await cleanupManagedBridge(bridgePath, expectedRelative, sourcePath)
     if (removed) {
-      changed.push(path.relative(projectRoot, bridgePath) || bridgePath)
+      changed.push(toChangedEntry(projectRoot, bridgePath))
       if (!check) await removeIfExists(bridgePath)
     }
     return
@@ -406,7 +407,7 @@ async function syncAntigravitySkillsBridge(args: {
     warnings.push(formatAntigravityDuplicateWarning(discovery))
     const managedBridge = await cleanupManagedBridge(bridgePath, expectedRelative, sourcePath)
     if (managedBridge) {
-      changed.push(path.relative(projectRoot, bridgePath) || bridgePath)
+      changed.push(toChangedEntry(projectRoot, bridgePath))
       if (!check) await removeIfExists(bridgePath)
       warnings.push(`${label} bridge was removed until duplicate skill names are resolved.`)
     }
@@ -437,7 +438,7 @@ async function syncAntigravitySkillsBridge(args: {
         warnings.push(`Found existing ${label} that is not managed by agents: ${bridgePath}`)
         return
       }
-      changed.push(path.relative(projectRoot, bridgePath) || bridgePath)
+      changed.push(toChangedEntry(projectRoot, bridgePath))
       if (!check) await removeIfExists(bridgePath)
     } else if (bridgeInfo.isDirectory()) {
       const marker = path.join(bridgePath, BRIDGE_MARKER_FILENAME)
@@ -449,7 +450,7 @@ async function syncAntigravitySkillsBridge(args: {
           inSync = false
         }
         if (inSync) return
-        changed.push(path.relative(projectRoot, bridgePath) || bridgePath)
+        changed.push(toChangedEntry(projectRoot, bridgePath))
       } else {
         warnings.push(`Found existing ${label} that is not managed by agents: ${bridgePath}`)
         return
@@ -460,7 +461,7 @@ async function syncAntigravitySkillsBridge(args: {
     }
   }
 
-  if (!exists) changed.push(path.relative(projectRoot, bridgePath) || bridgePath)
+  if (!exists) changed.push(toChangedEntry(projectRoot, bridgePath))
   if (check) return
 
   try {
@@ -550,7 +551,7 @@ async function cleanupLegacyAntigravityBridge(args: {
   const removable = await cleanupManagedBridge(legacyBridgePath, expectedRelative, paths.agentsSkillsDir)
   if (!removable) return
 
-  changed.push(path.relative(projectRoot, legacyBridgePath) || legacyBridgePath)
+  changed.push(toChangedEntry(projectRoot, legacyBridgePath))
   if (check) return
 
   await removeIfExists(legacyBridgePath)
@@ -558,7 +559,7 @@ async function cleanupLegacyAntigravityBridge(args: {
     const entries = await readdir(legacyDir)
     if (entries.length === 0) {
       await removeIfExists(legacyDir)
-      changed.push(path.relative(projectRoot, legacyDir) || legacyDir)
+      changed.push(toChangedEntry(projectRoot, legacyDir))
     }
   }
 }

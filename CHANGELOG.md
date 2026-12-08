@@ -10,6 +10,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Codex and Grok Build configs no longer get an `env` table for HTTP or SSE servers. Codex
   refused to start with "env is not supported for streamable_http", and the env values,
   which are often secrets, were copied into the generated file. Stdio servers keep their env.
+- On Windows, CLIs installed through npm (`claude`, `gemini`, `cursor-agent` and other `.cmd`
+  shims) now run from `doctor`, `status`, `sync`, `start` and `mcp test`. They were found on
+  PATH but failed to start, because Node cannot spawn a batch file without `cmd.exe`.
+- On Windows, a stdio server whose command is a path (such as `C:\tools\server.exe`) is no
+  longer reported as "command not found".
+- On Windows, `sync`, `init` and `status` print changed paths with `/`, like every other
+  path they print, instead of `.codex\config.toml` and `~\.config\…`.
+- Node.js 26, the current LTS, is now the minimum supported version (`engines.node` is
+  `>=26.0.0`). CI and the release workflow run on Node 26.
 
 ## [0.9.6] - 2026-11-28
 

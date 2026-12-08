@@ -2,6 +2,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { mkdir, mkdtemp, readFile, readlink, rm, symlink, writeFile } from 'node:fs/promises'
 import { afterEach, expect, it } from 'vitest'
+import { symlinksSupported } from './support/symlinks.js'
 import { scaffoldBaseTemplates } from '../src/core/templates.js'
 import { pathExists } from '../src/core/fs.js'
 
@@ -10,7 +11,7 @@ afterEach(async () => {
   await Promise.all(roots.splice(0).map(root => rm(root, { recursive: true, force: true })))
 })
 
-it.each([true, false])('preserves external template symlink targets (force=%s)', async force => {
+it.skipIf(!symlinksSupported).each([true, false])('preserves external template symlink targets (force=%s)', async force => {
   const root = await mkdtemp(path.join(os.tmpdir(), 'agents-template-link-'))
   roots.push(root)
   const projectRoot = path.join(root, 'project')
@@ -25,7 +26,7 @@ it.each([true, false])('preserves external template symlink targets (force=%s)',
   else expect(await readlink(destination)).toBe(target)
 })
 
-it('replaces a dangling destination link without creating its external target', async () => {
+it.skipIf(!symlinksSupported)('replaces a dangling destination link without creating its external target', async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), 'agents-template-dangling-'))
   roots.push(root)
   const projectRoot = path.join(root, 'project')

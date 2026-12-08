@@ -6,15 +6,15 @@ import { runUpdate } from '../src/commands/update.js'
 import { CLI_VERSION } from '../src/core/version.js'
 
 const tempDirs: string[] = []
-const originalHome = process.env.HOME
+const originalHome = process.env.AGENTS_HOME_DIR
 
 afterEach(async () => {
   process.exitCode = undefined
   vi.unstubAllGlobals()
   if (originalHome === undefined) {
-    delete process.env.HOME
+    delete process.env.AGENTS_HOME_DIR
   } else {
-    process.env.HOME = originalHome
+    process.env.AGENTS_HOME_DIR = originalHome
   }
   for (const dir of tempDirs.splice(0, tempDirs.length)) {
     await rm(dir, { recursive: true, force: true })
@@ -26,7 +26,7 @@ describe('update command', () => {
     const homeDir = await mkdtemp(path.join(os.tmpdir(), 'agents-update-cmd-home-'))
     const projectRoot = await mkdtemp(path.join(os.tmpdir(), 'agents-update-cmd-project-'))
     tempDirs.push(homeDir, projectRoot)
-    process.env.HOME = homeDir
+    process.env.AGENTS_HOME_DIR = homeDir
 
     vi.stubGlobal(
       'fetch',
@@ -51,7 +51,7 @@ describe('update command', () => {
     const homeDir = await mkdtemp(path.join(os.tmpdir(), 'agents-update-cmd-home-'))
     const projectRoot = await mkdtemp(path.join(os.tmpdir(), 'agents-update-cmd-project-'))
     tempDirs.push(homeDir, projectRoot)
-    process.env.HOME = homeDir
+    process.env.AGENTS_HOME_DIR = homeDir
 
     vi.stubGlobal('fetch', vi.fn(async () => {
       throw new Error('registry unavailable')
@@ -70,7 +70,7 @@ describe('update command', () => {
     const homeDir = await mkdtemp(path.join(os.tmpdir(), 'agents-update-cmd-home-'))
     const projectRoot = await mkdtemp(path.join(os.tmpdir(), 'agents-update-cmd-project-'))
     tempDirs.push(homeDir, projectRoot)
-    process.env.HOME = homeDir
+    process.env.AGENTS_HOME_DIR = homeDir
 
     await mkdir(path.join(projectRoot, '.agents'), { recursive: true })
     await writeFile(
@@ -107,7 +107,7 @@ describe('update command', () => {
     const homeDir = await mkdtemp(path.join(os.tmpdir(), 'agents-update-cmd-home-'))
     const projectRoot = await mkdtemp(path.join(os.tmpdir(), 'agents-update-cmd-project-'))
     tempDirs.push(homeDir, projectRoot)
-    process.env.HOME = homeDir
+    process.env.AGENTS_HOME_DIR = homeDir
 
     await mkdir(path.join(projectRoot, '.agents'), { recursive: true })
     await writeFile(

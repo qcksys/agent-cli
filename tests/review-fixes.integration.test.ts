@@ -2,6 +2,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { lstat, mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { symlinksSupported } from './support/symlinks.js'
 import { runDoctor } from '../src/commands/doctor.js'
 import { runInit } from '../src/commands/init.js'
 import { runReset } from '../src/commands/reset.js'
@@ -228,7 +229,7 @@ describe('entries the sync did not write', () => {
 })
 
 describe('an existing skills symlink that points elsewhere', () => {
-  it('is left alone with a warning instead of being replaced', { timeout: 25000 }, async () => {
+  it.skipIf(!symlinksSupported)('is left alone with a warning instead of being replaced', { timeout: 25000 }, async () => {
     const projectRoot = await project(['claude'])
     const elsewhere = path.join(projectRoot, 'shared-skills')
     await mkdir(elsewhere, { recursive: true })

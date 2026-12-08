@@ -7,14 +7,14 @@ import { acquireSyncLock } from '../src/core/syncLock.js'
 import { getProjectPaths } from '../src/core/paths.js'
 
 const tempDirs: string[] = []
-const originalHome = process.env.HOME
+const originalHome = process.env.AGENTS_HOME_DIR
 
 afterEach(async () => {
   vi.unstubAllGlobals()
   if (originalHome === undefined) {
-    delete process.env.HOME
+    delete process.env.AGENTS_HOME_DIR
   } else {
-    process.env.HOME = originalHome
+    process.env.AGENTS_HOME_DIR = originalHome
   }
   for (const dir of tempDirs.splice(0, tempDirs.length)) {
     await rm(dir, { recursive: true, force: true })
@@ -186,7 +186,7 @@ describe('update checks', () => {
     const homeDir = await mkdtemp(path.join(os.tmpdir(), 'agents-update-home-'))
     const projectRoot = await mkdtemp(path.join(os.tmpdir(), 'agents-update-project-'))
     tempDirs.push(homeDir, projectRoot)
-    process.env.HOME = homeDir
+    process.env.AGENTS_HOME_DIR = homeDir
 
     vi.stubGlobal(
       'fetch',
@@ -216,7 +216,7 @@ describe('update checks', () => {
     const homeDir = await mkdtemp(path.join(os.tmpdir(), 'agents-update-home-'))
     const projectRoot = await mkdtemp(path.join(os.tmpdir(), 'agents-update-project-'))
     tempDirs.push(homeDir, projectRoot)
-    process.env.HOME = homeDir
+    process.env.AGENTS_HOME_DIR = homeDir
 
     await mkdir(path.join(projectRoot, '.agents'), { recursive: true })
     const projectLocalPath = path.join(projectRoot, '.agents', 'local.json')

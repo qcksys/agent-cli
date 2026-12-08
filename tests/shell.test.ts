@@ -1,8 +1,75 @@
 import os from 'node:os'
-import { describe, expect, it } from 'vitest'
-import { runCommand, runCommandAsync } from '../src/core/shell.js'
+import path from 'node:path'
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { afterEach, describe, expect, it } from 'vitest'
+import { commandExists, runCommand, runCommandAsync } from '../src/core/shell.js'
 
 const node = process.execPath
+
+describe.runIf(process.platform === 'win32')('npm .cmd shims on Windows', () => {
+  const tempDirs: string[] = []
+  let previousPath: string | undefined
+
+  afterEach(async () => {
+    if (previousPath !== undefined) process.env.PATH = previousPath
+    previousPath = undefined
+    await Promise.all(tempDirs.splice(0).map(dir => rm(dir, { recursive: true, force: true })))
+  })
+
+  /** Write `echo-args.cmd` in the format npm's cmd-shim generates, forwarding `%*` to Node. */
+  async function installShim(): Promise<string> {
+    const dir = await mkdtemp(path.join(os.tmpdir(), 'agents shell test '))
+    tempDirs.push(dir)
+    await writeFile(path.join(dir, 'echo-args.js'), 'process.stdout.write(JSON.stringify(process.argv.slice(2)))\n')
+    await writeFile(path.join(dir, 'echo-args.cmd'), [
+      '@ECHO off',
+      'GOTO start',
+      ':find_dp0',
+      'SET dp0=%~dp0',
+      'EXIT /b',
+      ':start',
+      'SETLOCAL',
+      'CALL :find_dp0',
+      `SET "_prog=${node}"`,
+      'endLocal & goto #_undefined_# 2>NUL || title %COMSPEC% & "%_prog%"  "%dp0%\\echo-args.js" %*',
+      ''
+    ].join('\r\n'))
+    previousPath = process.env.PATH
+    process.env.PATH = `${dir}${path.delimiter}${previousPath ?? ''}`
+    return dir
+  }
+
+  const awkwardArgs = [
+    'plain',
+    'two words',
+    '',
+    '{"key":"value","n":1}',
+    'a&b|c<d>e^f',
+    '(x) !y! %PATH% %%',
+    'quote"inside',
+    'trailing\\',
+    'C:\\dir with space\\',
+    '; & echo injected'
+  ]
+
+  it('passes every argument through cmd.exe unchanged', async () => {
+    const dir = await installShim()
+    const sync = runCommand('echo-args', awkwardArgs, dir)
+    expect(sync.ok).toBe(true)
+    expect(JSON.parse(sync.stdout)).toEqual(awkwardArgs)
+
+    const async = await runCommandAsync('echo-args', awkwardArgs, dir)
+    expect(async.ok).toBe(true)
+    expect(JSON.parse(async.stdout)).toEqual(awkwardArgs)
+  })
+
+  it('finds a command given as a path, which where.exe rejects', async () => {
+    const dir = await installShim()
+    expect(commandExists(path.join(dir, 'echo-args.cmd'))).toBe(true)
+    expect(commandExists(path.join(dir, 'echo-args'))).toBe(true)
+    expect(commandExists(path.join(dir, 'missing-command'))).toBe(false)
+  })
+})
 
 describe('runCommandAsync', () => {
   it('returns output and exit status like runCommand', async () => {

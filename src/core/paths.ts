@@ -130,7 +130,8 @@ export function toHomeRelativePath(filePath: string, homeDir = getHomeDir()): st
   const relative = path.relative(home, filePath)
   if (relative.length === 0) return '~'
   if (relative.startsWith('..') || path.isAbsolute(relative)) return filePath
-  return path.join('~', relative)
+  // `~/` with `/` separators on every platform, matching the other labels in the CLI's output.
+  return `~/${relative.split(path.sep).join('/')}`
 }
 
 /** Resolve OpenCode's global configuration directory (`~/.config/opencode` or `$XDG_CONFIG_HOME/opencode`). */

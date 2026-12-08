@@ -2,6 +2,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { chmod, mkdir, mkdtemp, readFile, rm, stat, symlink, writeFile } from 'node:fs/promises'
 import { afterEach, describe, expect, it } from 'vitest'
+import { symlinksSupported } from './support/symlinks.js'
 import { runInit } from '../src/commands/init.js'
 import { loadAgentsConfig, saveAgentsConfig } from '../src/core/config.js'
 import { pathExists, writeTextAtomic } from '../src/core/fs.js'
@@ -16,7 +17,8 @@ afterEach(async () => {
 })
 
 describe('atomic writes keep the permissions of the file they replace', () => {
-  it('does not widen a config the user restricted to 0600', async () => {
+  // Windows has no POSIX permission bits: chmod only toggles read-only, so 0600 cannot exist.
+  it.skipIf(process.platform === 'win32')('does not widen a config the user restricted to 0600', async () => {
     const dir = await mkdtemp(path.join(os.tmpdir(), 'agents-mode-'))
     tempDirs.push(dir)
     const target = path.join(dir, 'config.yaml')
@@ -45,7 +47,7 @@ describe('atomic writes keep the permissions of the file they replace', () => {
 })
 
 describe('flat skill bridge and symlinks that leave the project', () => {
-  it('leaves out a skill linking outside .agents/skills instead of copying the target', async () => {
+  it.skipIf(!symlinksSupported)('leaves out a skill linking outside .agents/skills instead of copying the target', async () => {
     const projectRoot = await mkdtemp(path.join(os.tmpdir(), 'agents-skill-link-'))
     tempDirs.push(projectRoot)
     const outside = await mkdtemp(path.join(os.tmpdir(), 'agents-outside-'))
@@ -78,7 +80,7 @@ describe('flat skill bridge and symlinks that leave the project', () => {
     expect(await pathExists(path.join(bridge, 'skill-guide', 'SKILL.md'))).toBe(true)
   })
 
-  it('keeps the bridge in sync when a skill is excluded, instead of reporting drift forever', async () => {
+  it.skipIf(!symlinksSupported)('keeps the bridge in sync when a skill is excluded, instead of reporting drift forever', async () => {
     const projectRoot = await mkdtemp(path.join(os.tmpdir(), 'agents-skill-link-'))
     tempDirs.push(projectRoot)
     const outside = await mkdtemp(path.join(os.tmpdir(), 'agents-outside-'))
@@ -134,7 +136,7 @@ describe('secrets stay out of files the sync does not gitignore', () => {
 })
 
 describe('a symlinked directory inside the project', () => {
-  it('is walked when looking for a link that leaves the project', { timeout: 25000 }, async () => {
+  it.skipIf(!symlinksSupported)('is walked when looking for a link that leaves the project', { timeout: 25000 }, async () => {
     const projectRoot = await mkdtemp(path.join(os.tmpdir(), 'agents-skill-nested-link-'))
     tempDirs.push(projectRoot)
     const outside = await mkdtemp(path.join(os.tmpdir(), 'agents-outside-'))

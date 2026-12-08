@@ -182,7 +182,8 @@ describe('context budget probe', () => {
 
   it('times out instead of hanging on a server that never answers', async () => {
     const result = await probeServerTools(
-      { name: 'silent', transport: 'stdio', command: 'cat', args: [] },
+      // Reads stdin and never writes a byte, on every platform (`cat` is not on Windows).
+      { name: 'silent', transport: 'stdio', command: process.execPath, args: ['-e', 'process.stdin.resume()'] },
       600,
     )
 

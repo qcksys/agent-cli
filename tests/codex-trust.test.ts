@@ -4,6 +4,9 @@ import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { ensureCodexProjectTrusted, getCodexTrustState, inspectCodexGlobalConfig } from '../src/core/trust.js'
 
+/** A path as the trust code writes it: resolved for this platform, as a TOML basic string. */
+const tomlKey = (projectPath: string): string => JSON.stringify(path.resolve(projectPath))
+
 const tempDirs: string[] = []
 let previousConfigPath: string | undefined
 
@@ -36,7 +39,7 @@ describe('codex trust', () => {
         '# my codex setup',
         'model = "gpt-5-codex"',
         '',
-        '[projects."/other/project"]',
+        `[projects.${tomlKey('/other/project')}]`,
         'trust_level = "trusted"',
         '',
         '[features]',
@@ -52,14 +55,14 @@ describe('codex trust', () => {
     expect(content).toContain('# my codex setup')
     expect(content).toContain('model = "gpt-5-codex"')
     expect(content).toContain('[features]')
-    expect(content).toContain('[projects."/repo/example"]')
-    expect(content.indexOf('[features]')).toBeLessThan(content.indexOf('[projects."/repo/example"]'))
+    expect(content).toContain(`[projects.${tomlKey('/repo/example')}]`)
+    expect(content.indexOf('[features]')).toBeLessThan(content.indexOf(`[projects.${tomlKey('/repo/example')}]`))
     expect(await getCodexTrustState('/repo/example')).toBe('trusted')
   })
 
   it('upgrades an existing untrusted entry in place', async () => {
     const configPath = await writeGlobalConfig(
-      ['[projects."/repo/example"]', 'trust_level = "untrusted"', 'extra = 1', ''].join('\n'),
+      [`[projects.${tomlKey('/repo/example')}]`, 'trust_level = "untrusted"', 'extra = 1', ''].join('\n'),
     )
 
     await ensureCodexProjectTrusted('/repo/example')
@@ -71,7 +74,7 @@ describe('codex trust', () => {
   })
 
   it('adds trust_level to a project section that lacks it', async () => {
-    const configPath = await writeGlobalConfig(['[projects."/repo/example"]', 'note = "hi"', ''].join('\n'))
+    const configPath = await writeGlobalConfig([`[projects.${tomlKey('/repo/example')}]`, 'note = "hi"', ''].join('\n'))
 
     await ensureCodexProjectTrusted('/repo/example')
 
@@ -81,7 +84,7 @@ describe('codex trust', () => {
   })
 
   it('is a no-op when the project is already trusted', async () => {
-    const configPath = await writeGlobalConfig(['[projects."/repo/example"]', 'trust_level = "trusted"', ''].join('\n'))
+    const configPath = await writeGlobalConfig([`[projects.${tomlKey('/repo/example')}]`, 'trust_level = "trusted"', ''].join('\n'))
     const before = await readFile(configPath, 'utf8')
 
     const result = await ensureCodexProjectTrusted('/repo/example')
@@ -93,13 +96,13 @@ describe('codex trust', () => {
   it('reports a config Codex cannot parse as unreadable, not trusted', async () => {
     await writeGlobalConfig(
       [
-        '[projects."/repo/example"]',
+        `[projects.${tomlKey('/repo/example')}]`,
         'trust_level = "trusted"',
         '',
-        '[projects."/repo/other"]',
+        `[projects.${tomlKey('/repo/other')}]`,
         'trust_level = "trusted"',
         '',
-        '[projects."/repo/other"]',
+        `[projects.${tomlKey('/repo/other')}]`,
         'trust_level = "trusted"',
         ''
       ].join('\n'),
@@ -111,7 +114,7 @@ describe('codex trust', () => {
 
   it('keeps indentation and an inline comment when raising trust', async () => {
     const configPath = await writeGlobalConfig(
-      ['[projects."/repo/example"]', '  trust_level = "untrusted" # set by policy', ''].join('\n'),
+      [`[projects.${tomlKey('/repo/example')}]`, '  trust_level = "untrusted" # set by policy', ''].join('\n'),
     )
 
     await ensureCodexProjectTrusted('/repo/example')
@@ -123,10 +126,10 @@ describe('codex trust', () => {
   it('refuses to edit a config Codex cannot parse', async () => {
     await writeGlobalConfig(
       [
-        '[projects."/repo/example"]',
+        `[projects.${tomlKey('/repo/example')}]`,
         'trust_level = "untrusted"',
         '',
-        '[projects."/repo/example"]',
+        `[projects.${tomlKey('/repo/example')}]`,
         'trust_level = "untrusted"',
         ''
       ].join('\n'),
@@ -136,7 +139,7 @@ describe('codex trust', () => {
   })
 
   it('reports why a global config cannot be parsed', async () => {
-    await writeGlobalConfig(['[projects."/a"]', 'trust_level = "trusted"', '', '[projects."/a"]', ''].join('\n'))
+    await writeGlobalConfig([`[projects.${tomlKey('/a')}]`, 'trust_level = "trusted"', '', `[projects.${tomlKey('/a')}]`, ''].join('\n'))
 
     const report = await inspectCodexGlobalConfig()
     expect(report.ok).toBe(false)
@@ -152,6 +155,6 @@ describe('codex trust', () => {
     await ensureCodexProjectTrusted('/repo/example')
 
     const content = await readFile(configPath, 'utf8')
-    expect(content).toBe('[projects."/repo/example"]\ntrust_level = "trusted"\n')
+    expect(content).toBe(`[projects.${tomlKey('/repo/example')}]\ntrust_level = "trusted"\n`)
   })
 })

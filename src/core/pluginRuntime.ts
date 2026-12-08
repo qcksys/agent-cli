@@ -1,6 +1,7 @@
 import path from 'node:path'
 import { ensureDir, isDirectory, pathExists } from './fs.js'
 import { getProjectPaths } from './paths.js'
+import { toChangedEntry } from './managedFiles.js'
 import type { ResolvedMcpServer } from '../types.js'
 
 /** Locate the consuming project even when an imported runtime embeds another plugin. */
@@ -31,7 +32,7 @@ export async function syncPluginData(projectRoot: string, servers: ResolvedMcpSe
       if (!(await isDirectory(data))) throw new Error(`Plugin data path is not a directory: ${data}`)
       continue
     }
-    changed.push(path.relative(projectRoot, data))
+    changed.push(toChangedEntry(projectRoot, data))
     if (!check) await ensureDir(data)
   }
 }

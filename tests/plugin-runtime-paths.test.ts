@@ -1,8 +1,9 @@
 import os from 'node:os'
 import path from 'node:path'
 import { spawnSync } from 'node:child_process'
-import { chmod, mkdir, mkdtemp, readFile, readdir, rename, rm, symlink, writeFile } from 'node:fs/promises'
+import { chmod, copyFile, mkdir, mkdtemp, readFile, readdir, rename, rm, symlink, writeFile } from 'node:fs/promises'
 import { afterEach, expect, it, vi } from 'vitest'
+import { symlinksSupported } from './support/symlinks.js'
 import { createDefaultAgentsConfig, saveAgentsConfig } from '../src/core/config.js'
 import { exportPlugin, importPlugin, PLUGIN_MANIFEST_SCHEMA, PLUGIN_MCP_SCHEMA, type PluginMcpServer } from '../src/core/agentPlugin.js'
 import { loadResolvedRegistry } from '../src/core/mcp.js'
@@ -13,7 +14,9 @@ import { probeServerTools } from '../src/core/mcpProbe.js'
 const roots: string[] = []
 afterEach(async () => {
   vi.unstubAllEnvs()
-  await Promise.all(roots.splice(0).map(root => rm(root, { recursive: true, force: true })))
+  // A probed server can outlive the probe for a moment, and Windows will not remove the
+  // directory it runs in until it exits (EBUSY), so retry instead of failing the test.
+  await Promise.all(roots.splice(0).map(root => rm(root, { recursive: true, force: true, maxRetries: 10 })))
 })
 
 async function fixture(server: PluginMcpServer) {
@@ -102,13 +105,33 @@ it('rejects grouped shared resources before flattening changes their relative pa
   expect(await pathExists(outDir)).toBe(false)
 })
 
-it('resolves a relative command independently of a different cwd', async () => {
-  const { pluginDir, projectRoot } = await fixture({ type: 'stdio', command: './bin/server', cwd: '${PLUGIN_ROOT}/work' })
+/** The arguments that run `script`: none for a shebang script, `-e` for the Windows copy of Node. */
+function nodeScriptArgs(script: string): { args?: string[] } {
+  return process.platform === 'win32' ? { args: ['-e', script] } : {}
+}
+
+/**
+ * Make `file` an executable that runs `script` with Node.
+ *
+ * Windows starts only real executables and finds `server` as `server.exe`, so there the
+ * file is a copy of Node and the script travels in the arguments from `nodeScriptArgs`.
+ */
+async function writeNodeExecutable(file: string, script: string): Promise<void> {
+  if (process.platform === 'win32') {
+    await copyFile(process.execPath, `${file}.exe`)
+    return
+  }
+  await writeFile(file, `#!${process.execPath}\n${script}`)
+  await chmod(file, 0o755)
+}
+
+// On Windows the executable is a 100 MB copy of Node, which import and export copy again.
+it('resolves a relative command independently of a different cwd', { timeout: 20000 }, async () => {
+  const script = 'console.log("relative command works")\n'
+  const { pluginDir, projectRoot } = await fixture({ type: 'stdio', command: './bin/server', ...nodeScriptArgs(script), cwd: '${PLUGIN_ROOT}/work' })
   await mkdir(path.join(pluginDir, 'bin'))
   await mkdir(path.join(pluginDir, 'work'))
-  const executable = path.join(pluginDir, 'bin/server')
-  await writeFile(executable, `#!${process.execPath}\nconsole.log("relative command works")\n`)
-  await chmod(executable, 0o755)
+  await writeNodeExecutable(path.join(pluginDir, 'bin/server'), script)
   await importPlugin({ projectRoot, pluginDir })
   const server = (await loadResolvedRegistry(projectRoot)).serversByTarget.codex[0]
   const result = spawnSync(server.command!, server.args, { cwd: server.cwd, encoding: 'utf8' })
@@ -117,10 +140,8 @@ it('resolves a relative command independently of a different cwd', async () => {
   expect(result.stdout).toContain('relative command works')
 })
 
-it('re-exports executable commands and recreates nested runtime data before probing', async () => {
-  const { root, pluginDir, projectRoot } = await fixture({ type: 'stdio', command: './server', cwd: '${PLUGIN_DATA}' })
-  await writeFile(path.join(pluginDir, 'server'), `#!${process.execPath}
-const readline = require('node:readline')
+it('re-exports executable commands and recreates nested runtime data before probing', { timeout: 20000 }, async () => {
+  const script = `const readline = require('node:readline')
 readline.createInterface({ input: process.stdin }).on('line', line => {
   const message = JSON.parse(line)
   if (message.id === undefined) return
@@ -129,8 +150,9 @@ readline.createInterface({ input: process.stdin }).on('line', line => {
     : { resultType: 'complete', tools: [{ name: 'ok', inputSchema: { type: 'object' } }] }
   process.stdout.write(JSON.stringify({ jsonrpc: '2.0', id: message.id, result }) + '\\n')
 })
-`)
-  await chmod(path.join(pluginDir, 'server'), 0o755)
+`
+  const { root, pluginDir, projectRoot } = await fixture({ type: 'stdio', command: './server', ...nodeScriptArgs(script), cwd: '${PLUGIN_DATA}' })
+  await writeNodeExecutable(path.join(pluginDir, 'server'), script)
   await importPlugin({ projectRoot, pluginDir })
   const outDir = path.join(root, 'executable-bundle')
   await exportPlugin({ projectRoot, outDir, name: 'bundle' })
@@ -144,7 +166,7 @@ readline.createInterface({ input: process.stdin }).on('line', line => {
   expect(result.tools.map(tool => tool.name)).toEqual(['ok'])
 })
 
-it('excludes secrets ignored by parent Git rules or local excludes from snapshots', async () => {
+it.skipIf(!symlinksSupported)('excludes secrets ignored by parent Git rules or local excludes from snapshots', async () => {
   const { root, pluginDir, projectRoot } = await fixture({ type: 'stdio', command: 'node' })
   expect(spawnSync('git', ['init', '-q', root]).status).toBe(0)
   await writeFile(path.join(root, '.gitignore'), '.env\nprivate/\n')

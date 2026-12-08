@@ -33,7 +33,7 @@ jobs:
           persist-credentials: false
       - uses: voidzero-dev/setup-vp@v1.22.0
         with:
-          node-version: '24'
+          node-version: '26'
           run-install: false
       - uses: denoland/setup-deno@v2
         with:

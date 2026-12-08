@@ -1,8 +1,8 @@
-import path from 'node:path'
 import type { AgentsConfig, IntegrationName, SyncMode } from '../types.js'
 import { ensureDir, pathExists } from './fs.js'
 import { createDefaultAgentsConfig, saveAgentsConfig } from './config.js'
 import { getProjectPaths } from './paths.js'
+import { toChangedEntry } from './managedFiles.js'
 import { scaffoldBaseTemplates } from './templates.js'
 
 export async function initializeProjectSkeleton(args: {
@@ -35,7 +35,7 @@ export async function initializeProjectSkeleton(args: {
 
   if (force || !(await pathExists(paths.agentsConfig))) {
     await saveAgentsConfig(projectRoot, config)
-    changed.push(path.relative(projectRoot, paths.agentsConfig) || paths.agentsConfig)
+    changed.push(toChangedEntry(projectRoot, paths.agentsConfig))
   }
 
   return { changed, warnings }

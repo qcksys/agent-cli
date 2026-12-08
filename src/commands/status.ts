@@ -9,6 +9,7 @@ import TOML from '@iarna/toml'
 import { parse as parseJsonc } from 'jsonc-parser'
 import { toProjectScopedName } from '../core/globalScope.js'
 import { getProjectPaths, toHomeRelativePath } from '../core/paths.js'
+import { toChangedEntry } from '../core/managedFiles.js'
 import { readGooseDocument, readGooseExtensions } from '../core/goose.js'
 import { hasNativeSkillsDiscovery, listManagedConfigs } from '../integrations/registry.js'
 import {
@@ -105,7 +106,7 @@ export async function runStatus(options: StatusOptions): Promise<void> {
   const copilotCliMcpPath = config.integrations.options.copilotCliPath === '.github/mcp.json'
     ? paths.copilotCliGithubMcp
     : paths.copilotCliMcp
-  const copilotCliMcpLabel = path.relative(paths.root, copilotCliMcpPath) || copilotCliMcpPath
+  const copilotCliMcpLabel = toChangedEntry(paths.root, copilotCliMcpPath)
   const claudeUsesProjectScope = config.integrations.options.claudeScope === 'project'
 
   // One file per integration, from the registry: a tool added there appears here without

@@ -4,6 +4,9 @@ import { mkdtemp, readFile, rm } from 'node:fs/promises'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { ensureCodexProjectTrusted, getCodexTrustState } from '../src/core/trust.js'
 
+/** A path as the trust code writes it: resolved for this platform, as a TOML basic string. */
+const tomlKey = (projectPath: string): string => JSON.stringify(path.resolve(projectPath))
+
 const tempDirs: string[] = []
 let previousCodexConfigPath: string | undefined
 
@@ -40,7 +43,7 @@ describe('codex trust helpers', () => {
     expect(await getCodexTrustState(projectRoot)).toBe('trusted')
 
     const rendered = await readFile(configPath, 'utf8')
-    expect(rendered).toContain('[projects."/tmp/example-project"]')
+    expect(rendered).toContain(`[projects.${tomlKey('/tmp/example-project')}]`)
     expect(rendered).toContain('trust_level = "trusted"')
   })
 

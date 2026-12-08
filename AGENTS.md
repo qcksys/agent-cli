@@ -11,7 +11,7 @@ Instructions for AI coding agents working on the `@qcksys/agent-cli` project.
 ## Tech Stack
 
 - **Language:** TypeScript (strict mode)
-- **Runtime:** Node.js 20.12+
+- **Runtime:** Node.js 26+ (LTS)
 - **Build:** tsc (TypeScript compiler)
 - **Tests:** Vitest
 - **CLI Framework:** Commander.js

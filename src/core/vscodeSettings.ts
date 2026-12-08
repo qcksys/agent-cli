@@ -1,8 +1,8 @@
-import path from 'node:path'
 import { readFile } from 'node:fs/promises'
 import { applyEdits, modify, parse, type ParseError } from 'jsonc-parser'
 import type { VscodeSettingsState } from '../types.js'
 import { pathExists, readJson, removeIfExists, writeJsonAtomic, writeTextAtomic } from './fs.js'
+import { toChangedEntry } from './managedFiles.js'
 
 const DEFAULT_STATE: VscodeSettingsState = {
   managedPaths: []
@@ -245,5 +245,5 @@ function equalState(a: VscodeSettingsState, b: VscodeSettingsState): boolean {
 }
 
 function relativePath(projectRoot: string, absolutePath: string): string {
-  return path.relative(projectRoot, absolutePath) || absolutePath
+  return toChangedEntry(projectRoot, absolutePath)
 }

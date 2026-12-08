@@ -4,6 +4,9 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { ensureGrokProjectTrusted, getGrokTrustState, getGrokTrustedFoldersPath } from '../src/core/trust.js'
 
+/** A path as the trust code writes it: resolved for this platform, as a TOML basic string. */
+const tomlKey = (projectPath: string): string => JSON.stringify(path.resolve(projectPath))
+
 const tempDirs: string[] = []
 let previousTrustPath: string | undefined
 
@@ -32,7 +35,7 @@ afterEach(async () => {
 describe('grok trust', () => {
   it('reports an untrusted project and trusts it without touching other folders', async () => {
     const trustPath = await writeTrustFile(
-      ['[folders."/other/project"]', 'trusted = true', 'decided_at = 1700000000', ''].join('\n'),
+      [`[folders.${tomlKey('/other/project')}]`, 'trusted = true', 'decided_at = 1700000000', ''].join('\n'),
     )
 
     expect(await getGrokTrustState('/tmp/my-project')).toBe('untrusted')
@@ -42,10 +45,11 @@ describe('grok trust', () => {
     expect(result.path).toBe(trustPath)
 
     const written = await readFile(trustPath, 'utf8')
-    expect(written).toContain('[folders."/other/project"]')
+    expect(written).toContain(`[folders.${tomlKey('/other/project')}]`)
     expect(written).toContain('decided_at = 1700000000')
-    expect(written).toContain('[folders."/tmp/my-project"]')
-    expect(written).toMatch(/\[folders\."\/tmp\/my-project"\]\ntrusted = true\ndecided_at = \d+/)
+    expect(written).toContain(`[folders.${tomlKey('/tmp/my-project')}]`)
+    const entry = written.slice(written.indexOf(`[folders.${tomlKey('/tmp/my-project')}]`))
+    expect(entry).toMatch(/^\[folders\.[^\n]+\]\ntrusted = true\ndecided_at = \d+/)
     expect(await getGrokTrustState('/tmp/my-project')).toBe('trusted')
   })
 
@@ -64,7 +68,7 @@ describe('grok trust', () => {
 
   it('flips an existing entry from untrusted to trusted in place', async () => {
     const trustPath = await writeTrustFile(
-      ['[folders."/tmp/my-project"]', 'trusted = false', 'decided_at = 1700000000', ''].join('\n'),
+      [`[folders.${tomlKey('/tmp/my-project')}]`, 'trusted = false', 'decided_at = 1700000000', ''].join('\n'),
     )
 
     expect(await getGrokTrustState('/tmp/my-project')).toBe('untrusted')
@@ -79,7 +83,7 @@ describe('grok trust', () => {
 
   it('does nothing when the folder is already trusted', async () => {
     const trustPath = await writeTrustFile(
-      ['[folders."/tmp/my-project"]', 'trusted = true', 'decided_at = 1700000000', ''].join('\n'),
+      [`[folders.${tomlKey('/tmp/my-project')}]`, 'trusted = true', 'decided_at = 1700000000', ''].join('\n'),
     )
     const before = await readFile(trustPath, 'utf8')
 
@@ -121,21 +125,21 @@ describe('grok trust', () => {
     await ensureGrokProjectTrusted('/tmp/project-two')
 
     const written = await readFile(trustPath, 'utf8')
-    expect(written).toContain('[folders."/tmp/project-one"]')
-    expect(written).toContain('[folders."/tmp/project-two"]')
+    expect(written).toContain(`[folders.${tomlKey('/tmp/project-one')}]`)
+    expect(written).toContain(`[folders.${tomlKey('/tmp/project-two')}]`)
     expect(await getGrokTrustState('/tmp/project-one')).toBe('trusted')
     expect(await getGrokTrustState('/tmp/project-two')).toBe('trusted')
   })
 
   it('refuses to edit a trust file Grok itself cannot parse', async () => {
-    await writeTrustFile('[folders."/tmp/my-project"\ntrusted = true\n')
+    await writeTrustFile(`[folders.${tomlKey('/tmp/my-project')}\ntrusted = true\n`)
 
     expect(await getGrokTrustState('/tmp/my-project')).toBe('unreadable')
     await expect(ensureGrokProjectTrusted('/tmp/my-project')).rejects.toThrow(/not valid TOML/)
   })
 
   it('refuses to append when the folder is recorded in another shape', async () => {
-    await writeTrustFile('folders = { "/tmp/my-project" = { trusted = false } }\n')
+    await writeTrustFile(`folders = { ${tomlKey('/tmp/my-project')} = { trusted = false } }\n`)
 
     await expect(ensureGrokProjectTrusted('/tmp/my-project')).rejects.toThrow(/manually/)
   })
@@ -143,7 +147,7 @@ describe('grok trust', () => {
   it('refuses to append next to an inline folders table for a different folder', async () => {
     // Appending [folders."..."] here would redefine the key and leave Grok unable to
     // read its own file, which is worse than not setting trust.
-    const trustPath = await writeTrustFile('folders = { "/other/project" = { trusted = true } }\n')
+    const trustPath = await writeTrustFile(`folders = { ${tomlKey('/other/project')} = { trusted = true } }\n`)
     const before = await readFile(trustPath, 'utf8')
 
     await expect(ensureGrokProjectTrusted('/tmp/my-project')).rejects.toThrow(/manually/)

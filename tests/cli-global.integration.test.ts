@@ -27,7 +27,8 @@ afterEach(async () => {
 })
 
 describe('CLI --global / -g flag integration', () => {
-  it('runs init, connect, sync and status using --global flag from arbitrary working directory', async () => {
+  // Five `npx tsx` launches in sequence: well past the 5 s default on Windows.
+  it('runs init, connect, sync and status using --global flag from arbitrary working directory', { timeout: 60000 }, async () => {
     const fakeHome = await mkdtemp(path.join(os.tmpdir(), 'agents-cli-home-'))
     const randomWorkdir = await mkdtemp(path.join(os.tmpdir(), 'agents-cli-workdir-'))
     tempDirs.push(fakeHome, randomWorkdir)

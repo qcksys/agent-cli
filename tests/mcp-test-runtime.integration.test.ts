@@ -32,7 +32,7 @@ afterEach(async () => {
   }
 })
 
-describe.sequential('mcp test runtime mode', () => {
+describe('mcp test runtime mode', { concurrent: false }, () => {
   it.each(['project', 'local', 'user'] as const)('reports runtime health for Claude %s scope when all probes are healthy', async scope => {
     const projectRoot = await mkdtemp(path.join(os.tmpdir(), 'agents-mcp-runtime-'))
     const binDir = await mkdtemp(path.join(os.tmpdir(), 'agents-mcp-runtime-bin-'))
@@ -64,27 +64,12 @@ describe.sequential('mcp test runtime mode', () => {
     if (scope === 'local') claudeServerName = 'agents__docs'
     else if (scope === 'user') claudeServerName = toProjectScopedName(projectRoot, 'docs')
 
-    await writeExecutable(path.join(binDir, 'claude'), [
-      '#!/bin/sh',
-      `echo "${claudeServerName}: https://example.com/mcp (HTTP) - ✓ Connected"`,
-      'exit 0'
-    ])
-    await writeExecutable(path.join(binDir, 'gemini'), [
-      '#!/bin/sh',
-      'echo "✓ docs: https://example.com/mcp (sse) - Connected"',
-      'exit 0'
-    ])
-    await writeExecutable(path.join(binDir, 'cursor-agent'), [
-      '#!/bin/sh',
-      'if [ "$1" = "mcp" ] && [ "$2" = "list" ]; then',
-      '  echo "docs: ready"',
-      '  exit 0',
-      'fi',
-      'exit 0'
-    ])
+    await writeStub(binDir, 'claude', `${claudeServerName}: https://example.com/mcp (HTTP) - ✓ Connected`)
+    await writeStub(binDir, 'gemini', '✓ docs: https://example.com/mcp (sse) - Connected')
+    await writeStub(binDir, 'cursor-agent', 'docs: ready', ['mcp', 'list'])
 
     previousPathEnv = process.env.PATH
-    process.env.PATH = `${binDir}:${previousPathEnv ?? ''}`
+    process.env.PATH = `${binDir}${path.delimiter}${previousPathEnv ?? ''}`
 
     const out = await captureStdout(async () => {
       await runMcpTest({
@@ -134,17 +119,10 @@ describe.sequential('mcp test runtime mode', () => {
       nonInteractive: true
     })
 
-    await writeExecutable(path.join(binDir, 'cursor-agent'), [
-      '#!/bin/sh',
-      'if [ "$1" = "mcp" ] && [ "$2" = "list" ]; then',
-      '  echo "docs: Error: Connection failed"',
-      '  exit 0',
-      'fi',
-      'exit 0'
-    ])
+    await writeStub(binDir, 'cursor-agent', 'docs: Error: Connection failed', ['mcp', 'list'])
 
     previousPathEnv = process.env.PATH
-    process.env.PATH = `${binDir}:${previousPathEnv ?? ''}`
+    process.env.PATH = `${binDir}${path.delimiter}${previousPathEnv ?? ''}`
 
     process.exitCode = undefined
     await runMcpTest({
@@ -257,9 +235,27 @@ describe.sequential('mcp test runtime mode', () => {
   })
 })
 
-async function writeExecutable(filePath: string, lines: string[]): Promise<void> {
-  await mkdir(path.dirname(filePath), { recursive: true })
-  await writeFile(filePath, `${lines.join('\n')}\n`, 'utf8')
+/**
+ * Put a fake CLI on PATH that prints `output`, only for `expectedArgs` when given.
+ *
+ * Windows cannot run a shell script, so there the stub takes the form npm gives the real
+ * CLIs: a `.cmd` shim that hands its arguments to a Node script.
+ */
+async function writeStub(binDir: string, name: string, output: string, expectedArgs: string[] = []): Promise<void> {
+  await mkdir(binDir, { recursive: true })
+  if (process.platform === 'win32') {
+    await writeFile(path.join(binDir, `${name}.js`), [
+      'const args = process.argv.slice(2)',
+      `if (${JSON.stringify(expectedArgs)}.every((arg, index) => args[index] === arg)) console.log(${JSON.stringify(output)})`
+    ].join('\n'), 'utf8')
+    await writeFile(path.join(binDir, `${name}.cmd`), `@echo off\r\n"${process.execPath}" "%~dp0${name}.js" %*\r\n`, 'utf8')
+    return
+  }
+  const condition = expectedArgs.map((arg, index) => `[ "$${index + 1}" = "${arg}" ]`).join(' && ')
+  const echo = `echo "${output}"`
+  const body = condition ? `if ${condition}; then\n  ${echo}\nfi` : echo
+  const filePath = path.join(binDir, name)
+  await writeFile(filePath, `#!/bin/sh\n${body}\nexit 0\n`, 'utf8')
   await chmod(filePath, 0o755)
 }
 
