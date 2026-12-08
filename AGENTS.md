@@ -12,8 +12,14 @@ Instructions for AI coding agents working on the `@qcksys/agent-cli` project.
 
 - **Language:** TypeScript (strict mode)
 - **Runtime:** Node.js 26+ (LTS)
-- **Build:** tsc (TypeScript compiler)
-- **Tests:** Vitest
+- **Toolchain:** Vite+ (`vp`), configured in `vite.config.ts`:
+  - **Build:** `vp pack` bundles `src/cli.ts` and every runtime package into one minified
+    `dist/cli.mjs`. Runtime packages are devDependencies because users install nothing else.
+  - **Tests:** `vp test` (Vitest). Import test APIs from `vite-plus/test`.
+  - **Lint and type check:** `vp lint` (Oxlint defaults, type-aware, covers `tests/` too).
+  - **Format:** `vp fmt` (Oxfmt defaults). `package.json`, `package-lock.json`, `.agents/`,
+    `templates/` and `fixtures/` are not formatted: npm and the agents CLI rewrite the first three,
+    templates are copied into users' projects as written, and fixtures are test inputs.
 - **CLI Framework:** Commander.js
 - **Prompts:** @clack/prompts
 - **JavaScript tooling:** Always use Vite+ (`vp`) for Node.js, dependencies, scripts, and CLI tools. Preserve the npm lockfile. Use `vp exec` for project binaries and `vp dlx` for one-off tools.
@@ -48,7 +54,8 @@ agents/
 ├── templates/                    # Scaffold templates
 │   └── agents/                  # .agents/ directory templates
 ├── docs/                         # Public documentation
-└── bin/agents                    # CLI wrapper script
+├── vite.config.ts                # Vite+ pack, test, lint and fmt config
+└── bin/agents                    # CLI wrapper: enables the compile cache, loads dist/cli.mjs
 ```
 
 ## Development Workflow
@@ -64,12 +71,13 @@ vp link
 ### Development Commands
 
 ```bash
-vp run dev -- <command>           # Run CLI in dev mode
-vp run build                      # Compile TypeScript
-vp run test                       # Run all tests
-vp exec vitest run tests/sync.test.ts
-vp exec vitest --watch
-vp run lint                       # Run ESLint
+vp run dev -- <command>           # Run the CLI from source (vpx src/cli.ts)
+vp run build                      # Bundle dist/cli.mjs
+vp check                          # Format check, lint and type check
+vp fmt                            # Format
+vp test run                       # Run all tests
+vp test run tests/sync.test.ts
+vp test                           # Watch mode
 ```
 
 ### Testing
@@ -94,6 +102,7 @@ vp run lint                       # Run ESLint
 ### 1. Project Structure (`core/project.ts`)
 
 Projects have:
+
 - `.agents/agents.json` — MCP servers, shared config
 - `.agents/local.json` — Secrets (gitignored)
 - `.agents/skills/` — Reusable workflows
@@ -111,6 +120,7 @@ Projects have:
 ### 3. Renderers (`core/renderers.ts`)
 
 Each tool has a renderer that converts `.agents/agents.json` to tool-specific format:
+
 - **Codex:** TOML (`.codex/config.toml`)
 - **Claude Code:** JSON (`.mcp.json`, project scope, shared with Copilot CLI)
 - **Gemini:** JSON (`.gemini/settings.json`)
@@ -130,6 +140,7 @@ OpenCode and Kilo use the same local/remote shape.
 ### 4. MCP Server Management (`core/mcp.ts`)
 
 MCP servers have:
+
 - **Transport:** `stdio` (command-based) or `http`/`sse` (URL-based). `sse` is deprecated
   by the MCP 2026-07-28 specification and flagged by `agents doctor`.
 - **Config:** command, args, env, headers, cwd, plus the optional `timeout`,
@@ -154,6 +165,7 @@ section of the global `~/.codex/config.toml`, which we edit in place:
 ### 6. File Safety (`core/fs.ts`)
 
 Critical operations use atomic writes:
+
 - Write to temp file
 - Rename to target (atomic on most filesystems)
 - Prevents data corruption if process crashes
@@ -212,32 +224,32 @@ Integrations verified that way are marked in the README table; the rest say so.
 
 ```typescript
 // Throw descriptive errors
-throw new Error(`MCP server "${name}" not found in .agents/agents.json`)
+throw new Error(`MCP server "${name}" not found in .agents/agents.json`);
 
 // User-facing errors should be clear and actionable
-console.error(`Error: Invalid env key "${key}". Use format: [A-Za-z_][A-Za-z0-9_]*`)
-process.exitCode = 1
+console.error(`Error: Invalid env key "${key}". Use format: [A-Za-z_][A-Za-z0-9_]*`);
+process.exitCode = 1;
 ```
 
 ### File Operations
 
 ```typescript
 // Always use atomic writes for critical files
-import { writeJsonAtomic } from './core/fs.js'
+import { writeJsonAtomic } from "./core/fs.js";
 
-await writeJsonAtomic(path, data)
+await writeJsonAtomic(path, data);
 ```
 
 ### External CLI Calls
 
 ```typescript
 // Use spawnSync for external commands
-import { spawnSync } from 'node:child_process'
+import { spawnSync } from "node:child_process";
 
-const result = spawnSync('codex', ['trust', 'list'], {
-  encoding: 'utf-8',
-  stdio: ['ignore', 'pipe', 'pipe']
-})
+const result = spawnSync("codex", ["trust", "list"], {
+  encoding: "utf-8",
+  stdio: ["ignore", "pipe", "pipe"],
+});
 
 if (result.status !== 0) {
   // Handle error
@@ -249,30 +261,31 @@ if (result.status !== 0) {
 Use `src/core/ui.ts` for all user-facing output:
 
 ```typescript
-import { ui } from './core/ui.js'
+import { ui } from "./core/ui.js";
 
 // Status messages
-ui.success('Config synced')
-ui.error('Failed to connect')
-ui.warning('Server not responding')
-ui.info('Checking configuration...')
+ui.success("Config synced");
+ui.error("Failed to connect");
+ui.warning("Server not responding");
+ui.info("Checking configuration...");
 
 // Formatted output
-ui.keyValue('Status', 'connected')
-ui.list(['item1', 'item2'])
-ui.section('MCP Servers')
-ui.hint('Run `agents sync` to apply changes')
+ui.keyValue("Status", "connected");
+ui.list(["item1", "item2"]);
+ui.section("MCP Servers");
+ui.hint("Run `agents sync` to apply changes");
 
 // Spinners for async operations
-const result = await ui.spin('Syncing...', async () => {
-  return await doAsyncWork()
-})
+const result = await ui.spin("Syncing...", async () => {
+  return await doAsyncWork();
+});
 
 // Context-aware (respects --json, --quiet, NO_COLOR)
-ui.json(data)  // Only outputs if --json flag is set
+ui.json(data); // Only outputs if --json flag is set
 ```
 
 **Rules:**
+
 - Never use raw `console.log()` for user-facing output
 - Use `ui.spin()` for any operation > 500ms
 - Colors are minimal: green (success), red (error), yellow (warning), cyan (info)
@@ -281,24 +294,24 @@ ui.json(data)  // Only outputs if --json flag is set
 ### Temp Directories in Tests
 
 ```typescript
-import { mkdtemp, rm } from 'node:fs/promises'
-import { join } from 'node:path'
-import { tmpdir } from 'node:os'
+import { mkdtemp, rm } from "node:fs/promises";
+import { join } from "node:path";
+import { tmpdir } from "node:os";
 
-describe('my test', () => {
-  const tempDirs: string[] = []
+describe("my test", () => {
+  const tempDirs: string[] = [];
 
   afterEach(async () => {
-    await Promise.all(tempDirs.map(dir => rm(dir, { recursive: true, force: true })))
-    tempDirs.length = 0
-  })
+    await Promise.all(tempDirs.map((dir) => rm(dir, { recursive: true, force: true })));
+    tempDirs.length = 0;
+  });
 
-  it('does something', async () => {
-    const dir = await mkdtemp(join(tmpdir(), 'agents-test-'))
-    tempDirs.push(dir)
+  it("does something", async () => {
+    const dir = await mkdtemp(join(tmpdir(), "agents-test-"));
+    tempDirs.push(dir);
     // test logic
-  })
-})
+  });
+});
 ```
 
 ## Testing Guidelines
@@ -332,6 +345,7 @@ describe('feature', () => {
 ### Flaky Tests
 
 If a test is flaky (timing-dependent):
+
 - Increase timeout: `it('test', { timeout: 10000 }, async () => { ... })`
 - Add retry logic if appropriate
 - Mock external dependencies that cause flakiness
@@ -339,7 +353,7 @@ If a test is flaky (timing-dependent):
 ## Release Process
 
 1. Update CHANGELOG.md and set the same version in package.json, package-lock.json and jsr.json.
-2. Run `vp run lint`, `vp run build` and `vp run test`.
+2. Run `vp check`, `vp run build` and `vp test run`.
 3. Commit, tag the commit `v<version>` and push the tag. The Release workflow publishes to npm and JSR through GitHub OIDC and creates the GitHub release.
 4. To retry, dispatch the Release workflow with the existing tag's version. It skips registry versions already published.
 
@@ -348,13 +362,15 @@ If a test is flaky (timing-dependent):
 ### 1. Forgetting Atomic Writes
 
 **Wrong:**
+
 ```typescript
-await writeFile(path, JSON.stringify(data))
+await writeFile(path, JSON.stringify(data));
 ```
 
 **Right:**
+
 ```typescript
-await writeJsonAtomic(path, data)
+await writeJsonAtomic(path, data);
 ```
 
 ### 2. Not Cleaning Up Temp Dirs in Tests
@@ -364,19 +380,22 @@ Always use `afterEach` to clean up, or tests will leave garbage in `/tmp`.
 ### 3. Hardcoding Paths
 
 **Wrong:**
+
 ```typescript
-const codexConfig = '/Users/me/.codex/config.toml'
+const codexConfig = "/Users/me/.codex/config.toml";
 ```
 
 **Right:**
+
 ```typescript
-import { getCodexConfigPath } from './core/paths.js'
-const codexConfig = getCodexConfigPath()
+import { getCodexConfigPath } from "./core/paths.js";
+const codexConfig = getCodexConfigPath();
 ```
 
 ### 4. Not Validating User Input
 
 Always validate:
+
 - MCP server names (no spaces, special chars)
 - Env keys (shell-safe format)
 - Header keys (HTTP token format)
@@ -385,11 +404,12 @@ Always validate:
 ### 5. Assuming External CLIs Are Available
 
 Check if CLI is installed before calling:
+
 ```typescript
-const result = spawnSync('codex', ['--version'], { encoding: 'utf-8' })
+const result = spawnSync("codex", ["--version"], { encoding: "utf-8" });
 if (result.status !== 0) {
-  console.warn('Codex CLI not found. Skipping Codex integration.')
-  return
+  console.warn("Codex CLI not found. Skipping Codex integration.");
+  return;
 }
 ```
 
@@ -411,6 +431,7 @@ if (result.status !== 0) {
 ## Documentation Standards
 
 When updating docs:
+
 - Keep README.md concise (high-level overview)
 - Put details in `docs/` files
 - Use code examples for clarity
@@ -432,6 +453,7 @@ git push origin feature/my-feature
 ```
 
 **Commit Message Format:**
+
 - `feat:` — New feature
 - `fix:` — Bug fix
 - `docs:` — Documentation

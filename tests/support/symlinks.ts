@@ -1,6 +1,6 @@
-import { mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
-import os from 'node:os'
-import path from 'node:path'
+import { mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import os from "node:os";
+import path from "node:path";
 
 /**
  * Whether this process may create a file symlink.
@@ -10,17 +10,17 @@ import path from 'node:path'
  * runs them.
  */
 function probeSymlinkSupport(): boolean {
-  const dir = mkdtempSync(path.join(os.tmpdir(), 'agents-symlink-probe-'))
+  const dir = mkdtempSync(path.join(os.tmpdir(), "agents-symlink-probe-"));
   try {
-    const target = path.join(dir, 'target.txt')
-    writeFileSync(target, '')
-    symlinkSync(target, path.join(dir, 'link.txt'), 'file')
-    return true
+    const target = path.join(dir, "target.txt");
+    writeFileSync(target, "");
+    symlinkSync(target, path.join(dir, "link.txt"), "file");
+    return true;
   } catch {
-    return false
+    return false;
   } finally {
-    rmSync(dir, { recursive: true, force: true })
+    rmSync(dir, { recursive: true, force: true });
   }
 }
 
-export const symlinksSupported = probeSymlinkSupport()
+export const symlinksSupported = probeSymlinkSupport();

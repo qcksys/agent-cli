@@ -2,7 +2,7 @@ name: Release
 
 on:
   push:
-    tags: ['v*']
+    tags: ["v*"]
   workflow_dispatch:
     inputs:
       version:
@@ -33,7 +33,7 @@ jobs:
           persist-credentials: false
       - uses: voidzero-dev/setup-vp@v1.22.0
         with:
-          node-version: '26'
+          node-version: "26"
           run-install: false
       - uses: denoland/setup-deno@v2
         with:
@@ -51,13 +51,11 @@ jobs:
           }
           JS
       - run: vp env exec -- npm ci
-      - run: vp run lint
+      - run: vp check
       - run: vp run build
       # Each integration test selects its own temporary HOME and XDG config directory.
       - name: Test with isolated global configurations
-        run: |
-          runtime=$(vp node -p 'process.execPath')
-          env -u XDG_CONFIG_HOME "$runtime" ./node_modules/vitest/vitest.mjs run
+        run: env -u XDG_CONFIG_HOME vp test run
       - run: deno publish --dry-run --no-lock
 
       - name: Publish missing registry versions

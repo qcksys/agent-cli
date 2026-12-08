@@ -4,12 +4,12 @@ Thanks for your interest! Here's how to help.
 
 ## Ways to Contribute
 
-| Type | Action |
-|:-----|:-------|
-| 🐛 **Bug** | [Open an issue](https://github.com/qcksys/agent-cli/issues) with steps to reproduce |
-| 💡 **Feature** | [Open an issue](https://github.com/qcksys/agent-cli/issues) to propose it |
-| 📖 **Docs** | Fix typos or add examples via PR |
-| 💻 **Code** | Follow the workflow below |
+| Type           | Action                                                                              |
+| :------------- | :---------------------------------------------------------------------------------- |
+| 🐛 **Bug**     | [Open an issue](https://github.com/qcksys/agent-cli/issues) with steps to reproduce |
+| 💡 **Feature** | [Open an issue](https://github.com/qcksys/agent-cli/issues) to propose it           |
+| 📖 **Docs**    | Fix typos or add examples via PR                                                    |
+| 💻 **Code**    | Follow the workflow below                                                           |
 
 ## Development Setup
 
@@ -18,20 +18,20 @@ Thanks for your interest! Here's how to help.
 git clone https://github.com/YOUR_USERNAME/agents.git
 cd agents
 
-# Install
-npm install
+# Install (the project uses Vite+: https://viteplus.dev)
+vp install
 
-# Build
-npm run build
+# Build dist/cli.mjs
+vp run build
 
 # Test
-npm test
+vp test run
 
-# Lint
-npm run lint
+# Format check, lint and type check
+vp check
 
 # Link locally
-npm link
+vp link
 ```
 
 ## Pull Request Workflow
@@ -53,9 +53,9 @@ git checkout -b fix/your-bug-fix
 ### 3. Test
 
 ```bash
-npm run build
-npm test
-npm run lint
+vp run build
+vp test run
+vp check
 agents sync --check
 ```
 
@@ -69,6 +69,7 @@ git commit -m "feat: add new feature"
 ```
 
 **Commit types:**
+
 - `feat:` — New feature
 - `fix:` — Bug fix
 - `docs:` — Documentation
@@ -87,22 +88,29 @@ Then open a PR on GitHub.
 ## PR Guidelines
 
 ### Title
+
 Clear and concise (e.g., "Add Cursor integration")
 
 ### Description
+
 Explain:
+
 - What problem does it solve?
 - How does it work?
 - Any breaking changes?
 
 ### Tests
+
 All PRs must include tests:
+
 - Unit tests for new functions
 - Integration tests for commands
 - Update existing tests if behavior changes
 
 ### Documentation
+
 Update docs if needed:
+
 - README for user-facing changes
 - Code comments for complex logic
 - CHANGELOG.md (maintainers will handle)
@@ -112,7 +120,7 @@ Update docs if needed:
 
 - TypeScript strict mode
 - Follow existing patterns
-- ESLint rules
+- `vp fmt` formatting and `vp lint` rules
 - Clear variable names
 - Comments for non-obvious code
 
@@ -122,35 +130,35 @@ Update docs if needed:
 
 ```bash
 # All tests
-npm test
+vp test run
 
 # Specific file
-npm test tests/mcp-commands.integration.test.ts
+vp test run tests/mcp-commands.integration.test.ts
 
 # Watch mode
-npm test -- --watch
+vp test
 ```
 
 ### Write tests
 
 ```typescript
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect } from "vite-plus/test";
 
-describe('yourFunction', () => {
-  it('should do something', () => {
-    const result = yourFunction('input')
-    expect(result).toBe('expected')
-  })
-})
+describe("yourFunction", () => {
+  it("should do something", () => {
+    const result = yourFunction("input");
+    expect(result).toBe("expected");
+  });
+});
 ```
 
 ## Priority Areas
 
-| Priority | Area |
-|:---------|:-----|
-| 🔴 High | Bug fixes, test coverage, performance, documentation |
-| 🟡 Medium | New tool integrations, MCP enhancements, UX improvements |
-| 🟢 Nice-to-have | VSCode extension, team features, enterprise features |
+| Priority        | Area                                                     |
+| :-------------- | :------------------------------------------------------- |
+| 🔴 High         | Bug fixes, test coverage, performance, documentation     |
+| 🟡 Medium       | New tool integrations, MCP enhancements, UX improvements |
+| 🟢 Nice-to-have | VSCode extension, team features, enterprise features     |
 
 ## Security
 

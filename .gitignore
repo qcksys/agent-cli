@@ -32,3 +32,4 @@ opencode.json
 .zed/settings.json
 .github/mcp.json
 .agents/agents.json.*.bak
+.vitest/

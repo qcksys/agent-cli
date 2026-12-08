@@ -1,48 +1,48 @@
-import { spawn } from 'node:child_process'
-import { pluginProjectRoot, syncPluginData } from './pluginRuntime.js'
-import { CLI_VERSION } from './version.js'
-import type { ResolvedMcpServer } from '../types.js'
+import { spawn } from "node:child_process";
+import { pluginProjectRoot, syncPluginData } from "./pluginRuntime.js";
+import { CLI_VERSION } from "./version.js";
+import type { ResolvedMcpServer } from "../types.js";
 
 /**
  * The revision this client speaks. `2026-07-28` removed the `initialize` handshake and
  * the protocol-level session: every request carries its version, identity and
  * capabilities in `_meta` instead.
  */
-const PROTOCOL_VERSION = '2026-07-28'
+const PROTOCOL_VERSION = "2026-07-28";
 /** The newest handshake-based revision, used when a server turns out to be legacy. */
-const LEGACY_PROTOCOL_VERSION = '2025-06-18'
-const CLIENT_INFO = { name: 'agents-cli', version: CLI_VERSION }
+const LEGACY_PROTOCOL_VERSION = "2025-06-18";
+const CLIENT_INFO = { name: "agents-cli", version: CLI_VERSION };
 
 /** Request ids, one per step, so an answer is matched to the step that asked for it. */
-const ID_DISCOVER = 1
-const ID_MODERN_TOOLS = 2
-const ID_LEGACY_INIT = 3
-const ID_LEGACY_TOOLS = 4
+const ID_DISCOVER = 1;
+const ID_MODERN_TOOLS = 2;
+const ID_LEGACY_INIT = 3;
+const ID_LEGACY_TOOLS = 4;
 /** First id of a `tools/list` page over stdio; later pages take the ids after it. */
-const ID_FIRST_TOOL_PAGE = 10
+const ID_FIRST_TOOL_PAGE = 10;
 
-const META_PROTOCOL_VERSION = 'io.modelcontextprotocol/protocolVersion'
-const META_CLIENT_INFO = 'io.modelcontextprotocol/clientInfo'
-const META_CLIENT_CAPABILITIES = 'io.modelcontextprotocol/clientCapabilities'
+const META_PROTOCOL_VERSION = "io.modelcontextprotocol/protocolVersion";
+const META_CLIENT_INFO = "io.modelcontextprotocol/clientInfo";
+const META_CLIENT_CAPABILITIES = "io.modelcontextprotocol/clientCapabilities";
 
 /**
  * Error codes the specification reserves for itself, used to tell a modern server from a
  * legacy one. Only a server speaking this revision returns any of them.
  */
-const UNSUPPORTED_PROTOCOL_VERSION = -32022
-const MISSING_REQUIRED_CLIENT_CAPABILITY = -32021
-const HEADER_MISMATCH = -32020
-const METHOD_NOT_FOUND = -32601
+const UNSUPPORTED_PROTOCOL_VERSION = -32022;
+const MISSING_REQUIRED_CLIENT_CAPABILITY = -32021;
+const HEADER_MISMATCH = -32020;
+const METHOD_NOT_FOUND = -32601;
 /** Pages of tools/list to follow before giving up on a server that never stops paging. */
-const MAX_TOOL_PAGES = 50
+const MAX_TOOL_PAGES = 50;
 
 /** `_meta` every modern request carries. */
 function modernMeta(version: string): Record<string, unknown> {
   return {
     [META_PROTOCOL_VERSION]: version,
     [META_CLIENT_INFO]: CLIENT_INFO,
-    [META_CLIENT_CAPABILITIES]: {}
-  }
+    [META_CLIENT_CAPABILITIES]: {},
+  };
 }
 
 /**
@@ -51,30 +51,34 @@ function modernMeta(version: string): Record<string, unknown> {
  * `modern` means this client can send per-request metadata; `legacy` means it has to
  * fall back to the handshake. A server that supports neither is reported as it is.
  */
-function chooseVersion(supported: string[] | undefined): { era: 'modern' | 'legacy'; version: string } | undefined {
-  if (!supported || supported.length === 0) return undefined
-  if (supported.includes(PROTOCOL_VERSION)) return { era: 'modern', version: PROTOCOL_VERSION }
+function chooseVersion(
+  supported: string[] | undefined,
+): { era: "modern" | "legacy"; version: string } | undefined {
+  if (!supported || supported.length === 0) return undefined;
+  if (supported.includes(PROTOCOL_VERSION)) return { era: "modern", version: PROTOCOL_VERSION };
   // Everything before 2026-07-28 is handshake-based; this client speaks one of those.
-  const legacy = supported.filter((version) => version < PROTOCOL_VERSION).sort()
-  const newestLegacy = legacy.at(-1)
-  return newestLegacy ? { era: 'legacy', version: newestLegacy } : undefined
+  const legacy = supported.filter((version) => version < PROTOCOL_VERSION).sort();
+  const newestLegacy = legacy.at(-1);
+  return newestLegacy ? { era: "legacy", version: newestLegacy } : undefined;
 }
 
 /** Versions a server listed in an `UnsupportedProtocolVersionError`. */
 function supportedFromError(error: JsonRpcError | undefined): string[] | undefined {
-  const data = error?.data
-  if (typeof data !== 'object' || data === null) return undefined
-  const supported = (data as { supported?: unknown }).supported
-  return Array.isArray(supported) ? supported.filter((item): item is string => typeof item === 'string') : undefined
+  const data = error?.data;
+  if (typeof data !== "object" || data === null) return undefined;
+  const supported = (data as { supported?: unknown }).supported;
+  return Array.isArray(supported)
+    ? supported.filter((item): item is string => typeof item === "string")
+    : undefined;
 }
 
 /** Whether a JSON-RPC error is one only a modern server returns. */
 function isModernError(error: JsonRpcError | undefined): boolean {
   return (
-    error?.code === UNSUPPORTED_PROTOCOL_VERSION
-    || error?.code === MISSING_REQUIRED_CLIENT_CAPABILITY
-    || error?.code === HEADER_MISMATCH
-  )
+    error?.code === UNSUPPORTED_PROTOCOL_VERSION ||
+    error?.code === MISSING_REQUIRED_CLIENT_CAPABILITY ||
+    error?.code === HEADER_MISMATCH
+  );
 }
 
 /**
@@ -84,81 +88,81 @@ function isModernError(error: JsonRpcError | undefined): boolean {
  * earlier revision and counts as complete.
  */
 function unusableResultError(result: unknown): string | undefined {
-  if (typeof result !== 'object' || result === null) return undefined
-  const resultType = (result as { resultType?: unknown }).resultType
+  if (typeof result !== "object" || result === null) return undefined;
+  const resultType = (result as { resultType?: unknown }).resultType;
   // Absent means a server from an earlier revision, which the specification says to read
   // as complete. Any other value belongs to something this client did not ask for.
-  if (resultType === undefined || resultType === 'complete') return undefined
-  if (resultType === 'input_required') {
-    return 'server asked for additional input, which agents mcp budget cannot provide'
+  if (resultType === undefined || resultType === "complete") return undefined;
+  if (resultType === "input_required") {
+    return "server asked for additional input, which agents mcp budget cannot provide";
   }
-  return `server answered with an unrecognized resultType (${String(resultType)})`
+  return `server answered with an unrecognized resultType (${JSON.stringify(resultType)})`;
 }
 
 export interface ProbedTool {
-  name: string
-  description: string
+  name: string;
+  description: string;
   /** Characters of the JSON the client has to hold for this tool. */
-  characters: number
+  characters: number;
 }
 
 export interface ProbeResult {
-  server: string
-  ok: boolean
-  tools: ProbedTool[]
+  server: string;
+  ok: boolean;
+  tools: ProbedTool[];
   /** Characters of the whole tool list as the client receives it. */
-  characters: number
-  error?: string
-  skipped?: string
+  characters: number;
+  error?: string;
+  skipped?: string;
 }
 
 interface JsonRpcError {
-  code?: number
-  message?: string
-  data?: unknown
+  code?: number;
+  message?: string;
+  data?: unknown;
 }
 
 interface JsonRpcResponse {
-  id?: number | string
-  method?: string
-  result?: unknown
-  error?: JsonRpcError
+  id?: number | string;
+  method?: string;
+  result?: unknown;
+  error?: JsonRpcError;
 }
 
 /** Size of one tool definition as the client receives it, in characters of JSON. */
 function toolCharacters(tool: unknown): number {
-  return JSON.stringify(tool ?? {}).length
+  return JSON.stringify(tool ?? {}).length;
 }
 
 /** Cursor for the next page of a `tools/list` result, when the server sent one. */
 function nextToolsCursor(result: unknown): string | undefined {
-  if (typeof result !== 'object' || result === null) return undefined
-  const cursor = (result as { nextCursor?: unknown }).nextCursor
-  return typeof cursor === 'string' && cursor.length > 0 ? cursor : undefined
+  if (typeof result !== "object" || result === null) return undefined;
+  const cursor = (result as { nextCursor?: unknown }).nextCursor;
+  return typeof cursor === "string" && cursor.length > 0 ? cursor : undefined;
 }
 
 /** Read the tool list out of a `tools/list` result, tolerating malformed entries. */
 function extractTools(result: unknown): ProbedTool[] {
-  if (typeof result !== 'object' || result === null) return []
-  const tools = (result as { tools?: unknown }).tools
-  if (!Array.isArray(tools)) return []
+  if (typeof result !== "object" || result === null) return [];
+  const tools = (result as { tools?: unknown }).tools;
+  if (!Array.isArray(tools)) return [];
 
   return tools.map((tool) => {
-    const entry = (typeof tool === 'object' && tool !== null ? tool : {}) as {
-      name?: unknown
-      description?: unknown
-    }
+    const entry = (typeof tool === "object" && tool !== null ? tool : {}) as {
+      name?: unknown;
+      description?: unknown;
+    };
     return {
-      name: typeof entry.name === 'string' ? entry.name : '(unnamed)',
-      description: typeof entry.description === 'string' ? entry.description : '',
-      characters: toolCharacters(tool)
-    }
-  })
+      name: typeof entry.name === "string" ? entry.name : "(unnamed)",
+      description: typeof entry.description === "string" ? entry.description : "",
+      characters: toolCharacters(tool),
+    };
+  });
 }
 
 /** Rough token estimate: MCP tool definitions are JSON, which averages about four characters per token. */
 export function estimateTokens(characters: number): number {
-  return Math.ceil(characters / 4)
+  return Math.ceil(characters / 4);
 }
 
 /**
@@ -166,21 +170,24 @@ export function estimateTokens(characters: number): number {
  *
  * The process is always terminated: on success, on protocol error and on timeout.
  */
-async function probeStdioServer(server: ResolvedMcpServer, timeoutMs: number): Promise<ProbeResult> {
+async function probeStdioServer(
+  server: ResolvedMcpServer,
+  timeoutMs: number,
+): Promise<ProbeResult> {
   if (!server.command) {
-    return { server: server.name, ok: false, tools: [], characters: 0, error: 'no command' }
+    return { server: server.name, ok: false, tools: [], characters: 0, error: "no command" };
   }
 
   return new Promise<ProbeResult>((resolve) => {
     const child = spawn(server.command as string, server.args ?? [], {
       cwd: server.cwd,
-      env: { ...process.env, ...(server.env ?? {}) },
-      stdio: ['pipe', 'pipe', 'pipe']
-    })
+      env: { ...process.env, ...server.env },
+      stdio: ["pipe", "pipe", "pipe"],
+    });
 
-    let settled = false
-    let buffer = ''
-    let stderr = ''
+    let settled = false;
+    let buffer = "";
+    let stderr = "";
 
     /**
      * Which protocol era the server turned out to speak.
@@ -189,32 +196,32 @@ async function probeStdioServer(server: ResolvedMcpServer, timeoutMs: number): P
      * then on the answers to the handshake this probe already sent are ignored: a modern
      * server rejects `initialize`, and that rejection must not be read as a failure.
      */
-    let era: 'unknown' | 'modern' | 'legacy' = 'unknown'
-    let discoverAnswered = false
-    let legacyInitError: string | undefined
-    let modernVersion = PROTOCOL_VERSION
-    let retriedVersion = false
+    let era: "unknown" | "modern" | "legacy" = "unknown";
+    let discoverAnswered = false;
+    let legacyInitError: string | undefined;
+    let modernVersion = PROTOCOL_VERSION;
+    let retriedVersion = false;
 
-    const tools: ProbedTool[] = []
-    let characters = 0
-    let pages = 0
-    let nextPageId = ID_FIRST_TOOL_PAGE
+    const tools: ProbedTool[] = [];
+    let characters = 0;
+    let pages = 0;
+    let nextPageId = ID_FIRST_TOOL_PAGE;
 
     const finish = (result: ProbeResult): void => {
-      if (settled) return
-      settled = true
-      clearTimeout(timer)
-      clearTimeout(discoveryTimer)
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      clearTimeout(discoveryTimer);
       // Closing the input stream is how the specification asks a stdio server to stop;
       // a signal is the fallback for one that does not take the hint.
-      child.stdin.end()
-      child.kill('SIGTERM')
+      child.stdin.end();
+      child.kill("SIGTERM");
       const hardKill = setTimeout(() => {
-        if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL')
-      }, 2000)
-      hardKill.unref()
-      resolve(result)
-    }
+        if (child.exitCode === null && child.signalCode === null) child.kill("SIGKILL");
+      }, 2000);
+      hardKill.unref();
+      resolve(result);
+    };
 
     const timer = setTimeout(() => {
       finish({
@@ -224,68 +231,71 @@ async function probeStdioServer(server: ResolvedMcpServer, timeoutMs: number): P
         characters: 0,
         // A handshake this probe sent before the server proved to be modern explains the
         // timeout better than the timeout does.
-        error: legacyInitError ?? `timed out after ${String(timeoutMs)}ms`
-      })
-    }, timeoutMs)
+        error: legacyInitError ?? `timed out after ${String(timeoutMs)}ms`,
+      });
+    }, timeoutMs);
 
     const send = (message: unknown): void => {
-      if (child.stdin.destroyed) return
-      child.stdin.write(`${JSON.stringify(message)}\n`)
-    }
+      if (child.stdin.destroyed) return;
+      child.stdin.write(`${JSON.stringify(message)}\n`);
+    };
 
     const sendToolsList = (cursor?: string): void => {
-      const id = nextPageId
-      nextPageId += 1
+      const id = nextPageId;
+      nextPageId += 1;
       send(
-        era === 'modern'
+        era === "modern"
           ? {
-              jsonrpc: '2.0',
+              jsonrpc: "2.0",
               id,
-              method: 'tools/list',
-              params: { ...(cursor === undefined ? {} : { cursor }), _meta: modernMeta(modernVersion) }
+              method: "tools/list",
+              params: {
+                ...(cursor === undefined ? {} : { cursor }),
+                _meta: modernMeta(modernVersion),
+              },
             }
           : {
-              jsonrpc: '2.0',
+              jsonrpc: "2.0",
               id,
-              method: 'tools/list',
-              params: cursor === undefined ? {} : { cursor }
+              method: "tools/list",
+              params: cursor === undefined ? {} : { cursor },
             },
-      )
-    }
+      );
+    };
 
     const goModern = (version: string): void => {
-      era = 'modern'
-      modernVersion = version
-      clearTimeout(discoveryTimer)
-      sendToolsList()
-    }
+      era = "modern";
+      modernVersion = version;
+      clearTimeout(discoveryTimer);
+      sendToolsList();
+    };
 
     const goLegacy = (version: string): void => {
-      if (era !== 'unknown') return
-      era = 'legacy'
-      clearTimeout(discoveryTimer)
+      if (era !== "unknown") return;
+      era = "legacy";
+      clearTimeout(discoveryTimer);
       send({
-        jsonrpc: '2.0',
+        jsonrpc: "2.0",
         id: ID_LEGACY_INIT,
-        method: 'initialize',
-        params: { protocolVersion: version, capabilities: {}, clientInfo: CLIENT_INFO }
-      })
-    }
+        method: "initialize",
+        params: { protocolVersion: version, capabilities: {}, clientInfo: CLIENT_INFO },
+      });
+    };
 
     const takeToolsPage = (message: JsonRpcResponse): void => {
       if (message.error) {
         // A server that rejects the version on the list request names what it supports.
         if (message.error.code === UNSUPPORTED_PROTOCOL_VERSION && !retriedVersion) {
-          retriedVersion = true
-          const choice = chooseVersion(supportedFromError(message.error))
-          if (choice?.era === 'modern') {
-            goModern(choice.version)
-            return
+          retriedVersion = true;
+          const choice = chooseVersion(supportedFromError(message.error));
+          if (choice?.era === "modern") {
+            goModern(choice.version);
+            return;
           }
-          if (choice?.era === 'legacy') {
-            era = 'unknown'
-            goLegacy(choice.version)
-            return
+          if (choice?.era === "legacy") {
+            era = "unknown";
+            goLegacy(choice.version);
+            return;
           }
         }
         finish({
@@ -293,98 +303,99 @@ async function probeStdioServer(server: ResolvedMcpServer, timeoutMs: number): P
           ok: false,
           tools: [],
           characters: 0,
-          error: message.error.message ?? 'tools/list failed'
-        })
-        return
+          error: message.error.message ?? "tools/list failed",
+        });
+        return;
       }
 
-      const unusable = unusableResultError(message.result)
+      const unusable = unusableResultError(message.result);
       if (unusable) {
-        finish({ server: server.name, ok: false, tools: [], characters: 0, error: unusable })
-        return
+        finish({ server: server.name, ok: false, tools: [], characters: 0, error: unusable });
+        return;
       }
 
-      tools.push(...extractTools(message.result))
-      characters += JSON.stringify(message.result ?? {}).length
-      pages += 1
+      tools.push(...extractTools(message.result));
+      characters += JSON.stringify(message.result ?? {}).length;
+      pages += 1;
 
-      const cursor = nextToolsCursor(message.result)
+      const cursor = nextToolsCursor(message.result);
       if (cursor !== undefined && pages < MAX_TOOL_PAGES) {
-        sendToolsList(cursor)
-        return
+        sendToolsList(cursor);
+        return;
       }
 
-      finish({ server: server.name, ok: true, tools, characters })
-    }
+      finish({ server: server.name, ok: true, tools, characters });
+    };
 
     // A command that fails to start reports through the child's own error event; the
     // stdin EPIPE that follows must not become an unhandled error.
-    child.stdin.on('error', () => undefined)
+    child.stdin.on("error", () => undefined);
 
-    child.on('error', (error: Error) => {
-      finish({ server: server.name, ok: false, tools: [], characters: 0, error: error.message })
-    })
+    child.on("error", (error: Error) => {
+      finish({ server: server.name, ok: false, tools: [], characters: 0, error: error.message });
+    });
 
-    child.on('exit', (code) => {
-      if (settled) return
-      const detail = stderr.trim().split('\n').slice(-1)[0] ?? ''
+    child.on("exit", (code) => {
+      if (settled) return;
+      const detail = stderr.trim().split("\n").slice(-1)[0] ?? "";
       finish({
         server: server.name,
         ok: false,
         tools: [],
         characters: 0,
-        error: `server exited with code ${String(code ?? -1)}${detail ? `: ${detail}` : ''}`
-      })
-    })
+        error: `server exited with code ${String(code ?? -1)}${detail ? `: ${detail}` : ""}`,
+      });
+    });
 
-    child.stderr.on('data', (chunk: Buffer) => {
-      stderr += chunk.toString('utf8')
-    })
+    child.stderr.on("data", (chunk: Buffer) => {
+      stderr += chunk.toString("utf8");
+    });
 
-    child.stdout.on('data', (chunk: Buffer) => {
-      buffer += chunk.toString('utf8')
-      let newlineIndex = buffer.indexOf('\n')
+    child.stdout.on("data", (chunk: Buffer) => {
+      buffer += chunk.toString("utf8");
+      let newlineIndex = buffer.indexOf("\n");
       while (newlineIndex !== -1) {
-        const line = buffer.slice(0, newlineIndex).trim()
-        buffer = buffer.slice(newlineIndex + 1)
-        newlineIndex = buffer.indexOf('\n')
-        if (!line) continue
+        const line = buffer.slice(0, newlineIndex).trim();
+        buffer = buffer.slice(newlineIndex + 1);
+        newlineIndex = buffer.indexOf("\n");
+        if (!line) continue;
 
-        let message: JsonRpcResponse
+        let message: JsonRpcResponse;
         try {
-          message = JSON.parse(line) as JsonRpcResponse
+          message = JSON.parse(line) as JsonRpcResponse;
         } catch {
-          continue
+          continue;
         }
 
         // A message carrying `method` is a request or notification from the server,
         // not an answer to ours. It also catches processes that merely echo stdin.
-        if (typeof message.method === 'string') continue
-        if (message.result === undefined && message.error === undefined) continue
+        if (typeof message.method === "string") continue;
+        if (message.result === undefined && message.error === undefined) continue;
 
         if (message.id === ID_DISCOVER) {
-          discoverAnswered = true
+          discoverAnswered = true;
           if (message.error) {
             // Only a modern server answers with one of the reserved codes. Anything
             // else, including "method not found", means the server expects a handshake.
             if (isModernError(message.error)) {
-              const choice = chooseVersion(supportedFromError(message.error))
+              const choice = chooseVersion(supportedFromError(message.error));
               if (!choice) {
                 finish({
                   server: server.name,
                   ok: false,
                   tools: [],
                   characters: 0,
-                  error: message.error.message ?? 'server supports no protocol version this CLI speaks'
-                })
-                return
+                  error:
+                    message.error.message ?? "server supports no protocol version this CLI speaks",
+                });
+                return;
               }
-              if (choice.era === 'modern') goModern(choice.version)
+              if (choice.era === "modern") goModern(choice.version);
               else {
-                era = 'unknown'
-                goLegacy(choice.version)
+                era = "unknown";
+                goLegacy(choice.version);
               }
-              continue
+              continue;
             }
             if (legacyInitError !== undefined) {
               // The fallback already ran and failed, and discovery confirms the server is
@@ -394,18 +405,21 @@ async function probeStdioServer(server: ResolvedMcpServer, timeoutMs: number): P
                 ok: false,
                 tools: [],
                 characters: 0,
-                error: legacyInitError
-              })
-              return
+                error: legacyInitError,
+              });
+              return;
             }
-            goLegacy(LEGACY_PROTOCOL_VERSION)
-            continue
+            goLegacy(LEGACY_PROTOCOL_VERSION);
+            continue;
           }
 
-          const supported = (message.result as { supportedVersions?: unknown } | null)?.supportedVersions
+          const supported = (message.result as { supportedVersions?: unknown } | null)
+            ?.supportedVersions;
           const choice = chooseVersion(
-            Array.isArray(supported) ? supported.filter((item): item is string => typeof item === 'string') : undefined,
-          )
+            Array.isArray(supported)
+              ? supported.filter((item): item is string => typeof item === "string")
+              : undefined,
+          );
           if (!choice) {
             // A server that answers discovery but names no version this client speaks has
             // already said everything it can; a blind retry only repeats the refusal.
@@ -414,62 +428,66 @@ async function probeStdioServer(server: ResolvedMcpServer, timeoutMs: number): P
               ok: false,
               tools: [],
               characters: 0,
-              error: Array.isArray(supported) && supported.length > 0
-                ? `server supports ${supported.join(', ')}, none of which this CLI speaks`
-                : 'server named no supported protocol version'
-            })
-            return
+              error:
+                Array.isArray(supported) && supported.length > 0
+                  ? `server supports ${supported.join(", ")}, none of which this CLI speaks`
+                  : "server named no supported protocol version",
+            });
+            return;
           }
-          if (choice.era === 'modern') goModern(choice.version)
+          if (choice.era === "modern") goModern(choice.version);
           else {
-            era = 'unknown'
-            goLegacy(choice.version)
+            era = "unknown";
+            goLegacy(choice.version);
           }
-          continue
+          continue;
         }
 
         if (message.id === ID_LEGACY_INIT) {
-          if (era === 'modern') continue
+          if (era === "modern") continue;
           if (message.error) {
-            const detail = message.error.message ?? 'initialize failed'
+            const detail = message.error.message ?? "initialize failed";
             if (!discoverAnswered) {
               // The handshake went out on a timer, before the server said which era it
               // speaks. A modern server rejects it, so the answer to discovery decides.
-              legacyInitError = detail
-              continue
+              legacyInitError = detail;
+              continue;
             }
-            finish({ server: server.name, ok: false, tools: [], characters: 0, error: detail })
-            return
+            finish({ server: server.name, ok: false, tools: [], characters: 0, error: detail });
+            return;
           }
-          send({ jsonrpc: '2.0', method: 'notifications/initialized' })
-          sendToolsList()
-          continue
+          send({ jsonrpc: "2.0", method: "notifications/initialized" });
+          sendToolsList();
+          continue;
         }
 
-        if (typeof message.id === 'number' && message.id >= ID_FIRST_TOOL_PAGE) {
-          if (message.id !== nextPageId - 1) continue
-          takeToolsPage(message)
-          if (settled) return
-          continue
+        if (typeof message.id === "number" && message.id >= ID_FIRST_TOOL_PAGE) {
+          if (message.id !== nextPageId - 1) continue;
+          takeToolsPage(message);
+          if (settled) return;
+          continue;
         }
       }
-    })
+    });
 
     // A legacy server may ignore server/discover rather than answer it, so the probe
     // opens the handshake after a share of the budget instead of waiting it all out. A
     // server that answers discovery later still moves the probe back to the modern path.
-    const discoveryTimer = setTimeout(() => {
-      if (!settled) goLegacy(LEGACY_PROTOCOL_VERSION)
-    }, Math.max(2000, Math.floor(timeoutMs / 3)))
-    discoveryTimer.unref()
+    const discoveryTimer = setTimeout(
+      () => {
+        if (!settled) goLegacy(LEGACY_PROTOCOL_VERSION);
+      },
+      Math.max(2000, Math.floor(timeoutMs / 3)),
+    );
+    discoveryTimer.unref();
 
     send({
-      jsonrpc: '2.0',
+      jsonrpc: "2.0",
       id: ID_DISCOVER,
-      method: 'server/discover',
-      params: { _meta: modernMeta(PROTOCOL_VERSION) }
-    })
-  })
+      method: "server/discover",
+      params: { _meta: modernMeta(PROTOCOL_VERSION) },
+    });
+  });
 }
 
 /** Send one JSON-RPC message over HTTP with a timeout, returning the raw body too. */
@@ -479,63 +497,68 @@ async function postJsonRpc(
   body: unknown,
   timeoutMs: number,
 ): Promise<{ response: Response; text: string }> {
-  const controller = new AbortController()
+  const controller = new AbortController();
   const timer = setTimeout(() => {
-    controller.abort()
-  }, timeoutMs)
+    controller.abort();
+  }, timeoutMs);
   try {
     const response = await fetch(url, {
-      method: 'POST',
+      method: "POST",
       headers: {
         // User headers first: the transport's own headers are required by the
         // specification and a header from agents.json must not replace them.
         ...headers,
-        'content-type': 'application/json',
-        accept: 'application/json, text/event-stream'
+        "content-type": "application/json",
+        accept: "application/json, text/event-stream",
       },
       body: JSON.stringify(body),
-      signal: controller.signal
-    })
-    const requestId = typeof body === 'object' && body !== null && 'id' in body ? body.id : undefined
-    const streaming = (response.headers.get('content-type') ?? '').toLowerCase().includes('text/event-stream')
-    const text = streaming && (typeof requestId === 'number' || typeof requestId === 'string')
-      ? await readSseReply(response, requestId) : await response.text()
-    return { response, text }
+      signal: controller.signal,
+    });
+    const requestId =
+      typeof body === "object" && body !== null && "id" in body ? body.id : undefined;
+    const streaming = (response.headers.get("content-type") ?? "")
+      .toLowerCase()
+      .includes("text/event-stream");
+    const text =
+      streaming && (typeof requestId === "number" || typeof requestId === "string")
+        ? await readSseReply(response, requestId)
+        : await response.text();
+    return { response, text };
   } finally {
-    clearTimeout(timer)
+    clearTimeout(timer);
   }
 }
 
 /** Stop reading an SSE POST as soon as its matching JSON-RPC reply is complete. */
 async function readSseReply(response: Response, requestId: string | number): Promise<string> {
-  if (!response.body) return ''
-  const reader = response.body.getReader()
-  const decoder = new TextDecoder()
-  let buffer = ''
+  if (!response.body) return "";
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "";
   const reply = (event: string): string | undefined => {
-    const message = parseRpcBody(event)
-    if (message?.id !== requestId || typeof message.method === 'string') return undefined
-    if (message.result === undefined && message.error === undefined) return undefined
-    return JSON.stringify(message)
-  }
+    const message = parseRpcBody(event);
+    if (message?.id !== requestId || typeof message.method === "string") return undefined;
+    if (message.result === undefined && message.error === undefined) return undefined;
+    return JSON.stringify(message);
+  };
   try {
     for (;;) {
-      const chunk = await reader.read()
-      if (chunk.done) return reply(buffer + decoder.decode()) ?? ''
-      buffer += decoder.decode(chunk.value, { stream: true })
-      let boundary: RegExpExecArray | null
+      const chunk = await reader.read();
+      if (chunk.done) return reply(buffer + decoder.decode()) ?? "";
+      buffer += decoder.decode(chunk.value, { stream: true });
+      let boundary: RegExpExecArray | null;
       while ((boundary = /\r?\n\r?\n/.exec(buffer)) !== null) {
-        const event = buffer.slice(0, boundary.index)
-        buffer = buffer.slice(boundary.index + boundary[0].length)
-        const text = reply(event)
+        const event = buffer.slice(0, boundary.index);
+        buffer = buffer.slice(boundary.index + boundary[0].length);
+        const text = reply(event);
         if (text !== undefined) {
-          await reader.cancel().catch(() => {})
-          return text
+          await reader.cancel().catch(() => {});
+          return text;
         }
       }
     }
   } finally {
-    reader.releaseLock()
+    reader.releaseLock();
   }
 }
 
@@ -547,46 +570,46 @@ async function readSseReply(response: Response, requestId: string | number): Pro
  * anything carrying `method` is skipped.
  */
 function parseRpcBody(text: string): JsonRpcResponse | undefined {
-  const trimmed = text.trim()
-  if (!trimmed) return undefined
+  const trimmed = text.trim();
+  if (!trimmed) return undefined;
 
-  if (trimmed.startsWith('{')) {
+  if (trimmed.startsWith("{")) {
     try {
-      return JSON.parse(trimmed) as JsonRpcResponse
+      return JSON.parse(trimmed) as JsonRpcResponse;
     } catch {
-      return undefined
+      return undefined;
     }
   }
 
-  const events: string[] = []
-  let current: string[] = []
+  const events: string[] = [];
+  let current: string[] = [];
   for (const rawLine of trimmed.split(/\r?\n/)) {
-    const line = rawLine.trimEnd()
-    if (line === '') {
-      if (current.length > 0) events.push(current.join('\n'))
-      current = []
-      continue
+    const line = rawLine.trimEnd();
+    if (line === "") {
+      if (current.length > 0) events.push(current.join("\n"));
+      current = [];
+      continue;
     }
-    if (line.startsWith('data:')) {
-      current.push(line.slice(5).trimStart())
+    if (line.startsWith("data:")) {
+      current.push(line.slice(5).trimStart());
     }
   }
-  if (current.length > 0) events.push(current.join('\n'))
+  if (current.length > 0) events.push(current.join("\n"));
 
   for (const payload of events) {
-    if (!payload) continue
-    let message: JsonRpcResponse
+    if (!payload) continue;
+    let message: JsonRpcResponse;
     try {
-      message = JSON.parse(payload) as JsonRpcResponse
+      message = JSON.parse(payload) as JsonRpcResponse;
     } catch {
-      continue
+      continue;
     }
-    if (typeof message.method === 'string') continue
-    if (message.result === undefined && message.error === undefined) continue
-    return message
+    if (typeof message.method === "string") continue;
+    if (message.result === undefined && message.error === undefined) continue;
+    return message;
   }
 
-  return undefined
+  return undefined;
 }
 
 /**
@@ -606,17 +629,17 @@ async function requestModernToolsList(
     url,
     {
       ...headers,
-      'mcp-protocol-version': version,
-      'mcp-method': 'tools/list'
+      "mcp-protocol-version": version,
+      "mcp-method": "tools/list",
     },
     {
-      jsonrpc: '2.0',
+      jsonrpc: "2.0",
       id: ID_MODERN_TOOLS,
-      method: 'tools/list',
-      params: { ...(cursor === undefined ? {} : { cursor }), _meta: modernMeta(version) }
+      method: "tools/list",
+      params: { ...(cursor === undefined ? {} : { cursor }), _meta: modernMeta(version) },
     },
     timeoutMs,
-  )
+  );
 }
 
 /**
@@ -631,20 +654,20 @@ async function probeLegacyHttpServer(
   version: string,
   remainingMs: () => number,
 ): Promise<ProbeResult> {
-  const url = server.url as string
-  const headers = { ...baseHeaders }
+  const url = server.url as string;
+  const headers = { ...baseHeaders };
 
   const init = await postJsonRpc(
     url,
     headers,
     {
-      jsonrpc: '2.0',
+      jsonrpc: "2.0",
       id: ID_LEGACY_INIT,
-      method: 'initialize',
-      params: { protocolVersion: version, capabilities: {}, clientInfo: CLIENT_INFO }
+      method: "initialize",
+      params: { protocolVersion: version, capabilities: {}, clientInfo: CLIENT_INFO },
     },
     remainingMs(),
-  )
+  );
 
   if (!init.response.ok) {
     return {
@@ -652,40 +675,45 @@ async function probeLegacyHttpServer(
       ok: false,
       tools: [],
       characters: 0,
-      error: `initialize returned HTTP ${String(init.response.status)}`
-    }
+      error: `initialize returned HTTP ${String(init.response.status)}`,
+    };
   }
 
-  const sessionId = init.response.headers.get('mcp-session-id')
-  if (sessionId) headers['mcp-session-id'] = sessionId
+  const sessionId = init.response.headers.get("mcp-session-id");
+  if (sessionId) headers["mcp-session-id"] = sessionId;
 
   // The handshake revisions require the version header on every later request, and a
   // server that does not see one may answer as if the client spoke 2025-03-26. The
   // version to send is the one the server settled on, not the one that was asked for.
-  const negotiated = readNegotiatedVersion(parseRpcBody(init.text)) ?? version
-  headers['mcp-protocol-version'] = negotiated
+  const negotiated = readNegotiatedVersion(parseRpcBody(init.text)) ?? version;
+  headers["mcp-protocol-version"] = negotiated;
 
   try {
-    await postJsonRpc(url, headers, { jsonrpc: '2.0', method: 'notifications/initialized' }, remainingMs())
+    await postJsonRpc(
+      url,
+      headers,
+      { jsonrpc: "2.0", method: "notifications/initialized" },
+      remainingMs(),
+    );
   } catch {
     // A server that does not accept the notification still answers tools/list.
   }
 
-  const tools: ProbedTool[] = []
-  let characters = 0
-  let cursor: string | undefined
+  const tools: ProbedTool[] = [];
+  let characters = 0;
+  let cursor: string | undefined;
   for (let page = 0; page < MAX_TOOL_PAGES; page += 1) {
     const list = await postJsonRpc(
       url,
       headers,
       {
-        jsonrpc: '2.0',
+        jsonrpc: "2.0",
         id: ID_LEGACY_TOOLS + page,
-        method: 'tools/list',
-        params: cursor === undefined ? {} : { cursor }
+        method: "tools/list",
+        params: cursor === undefined ? {} : { cursor },
       },
       remainingMs(),
-    )
+    );
 
     if (!list.response.ok) {
       return {
@@ -693,37 +721,37 @@ async function probeLegacyHttpServer(
         ok: false,
         tools: [],
         characters: 0,
-        error: `tools/list returned HTTP ${String(list.response.status)}`
-      }
+        error: `tools/list returned HTTP ${String(list.response.status)}`,
+      };
     }
 
-    const message = parseRpcBody(list.text)
+    const message = parseRpcBody(list.text);
     if (!message || message.error || message.result === undefined) {
       return {
         server: server.name,
         ok: false,
         tools: [],
         characters: 0,
-        error: message?.error?.message ?? 'tools/list returned no readable result'
-      }
+        error: message?.error?.message ?? "tools/list returned no readable result",
+      };
     }
 
-    tools.push(...extractTools(message.result))
-    characters += JSON.stringify(message.result ?? {}).length
-    cursor = nextToolsCursor(message.result)
-    if (cursor === undefined) break
+    tools.push(...extractTools(message.result));
+    characters += JSON.stringify(message.result ?? {}).length;
+    cursor = nextToolsCursor(message.result);
+    if (cursor === undefined) break;
   }
 
-  remainingMs()
-  return { server: server.name, ok: true, tools, characters }
+  remainingMs();
+  return { server: server.name, ok: true, tools, characters };
 }
 
 /** The protocol version an `initialize` result settled on. */
 function readNegotiatedVersion(message: JsonRpcResponse | undefined): string | undefined {
-  const result = message?.result
-  if (typeof result !== 'object' || result === null) return undefined
-  const version = (result as { protocolVersion?: unknown }).protocolVersion
-  return typeof version === 'string' && version.length > 0 ? version : undefined
+  const result = message?.result;
+  if (typeof result !== "object" || result === null) return undefined;
+  const version = (result as { protocolVersion?: unknown }).protocolVersion;
+  return typeof version === "string" && version.length > 0 ? version : undefined;
 }
 
 /**
@@ -736,93 +764,107 @@ function readNegotiatedVersion(message: JsonRpcResponse | undefined): string | u
  */
 async function probeHttpServer(server: ResolvedMcpServer, timeoutMs: number): Promise<ProbeResult> {
   if (!server.url) {
-    return { server: server.name, ok: false, tools: [], characters: 0, error: 'no url' }
+    return { server: server.name, ok: false, tools: [], characters: 0, error: "no url" };
   }
 
-  const url = server.url
-  const baseHeaders = { ...(server.headers ?? {}) }
+  const url = server.url;
+  const baseHeaders = { ...server.headers };
   const fail = (error: string): ProbeResult => ({
     server: server.name,
     ok: false,
     tools: [],
     characters: 0,
-    error
-  })
+    error,
+  });
 
-  const tokenVariable = server.bearerTokenEnvVar
-  if (tokenVariable && !Object.keys(baseHeaders).some(key => key.toLowerCase() === 'authorization')) {
-    if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(tokenVariable)) return fail('Invalid bearer token environment variable name.')
-    const token = process.env[tokenVariable]
-    if (!token) return fail(`Bearer token environment variable is not set: ${tokenVariable}`)
-    if (/[^\x20-\x7e]/.test(token)) return fail(`Bearer token environment variable contains invalid header characters: ${tokenVariable}`)
-    baseHeaders.Authorization = `Bearer ${token}`
+  const tokenVariable = server.bearerTokenEnvVar;
+  if (
+    tokenVariable &&
+    !Object.keys(baseHeaders).some((key) => key.toLowerCase() === "authorization")
+  ) {
+    if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(tokenVariable))
+      return fail("Invalid bearer token environment variable name.");
+    const token = process.env[tokenVariable];
+    if (!token) return fail(`Bearer token environment variable is not set: ${tokenVariable}`);
+    if (/[^\x20-\x7e]/.test(token))
+      return fail(
+        `Bearer token environment variable contains invalid header characters: ${tokenVariable}`,
+      );
+    baseHeaders.Authorization = `Bearer ${token}`;
   }
 
   try {
-    let version = PROTOCOL_VERSION
-    const deadline = performance.now() + timeoutMs
+    let version = PROTOCOL_VERSION;
+    const deadline = performance.now() + timeoutMs;
     const remainingMs = (): number => {
-      const remaining = deadline - performance.now()
-      if (remaining <= 0) throw new DOMException('Server deadline expired', 'AbortError')
-      return remaining
-    }
-    let attempt = await requestModernToolsList(url, baseHeaders, version, remainingMs())
-    let message = parseRpcBody(attempt.text)
+      const remaining = deadline - performance.now();
+      if (remaining <= 0) throw new DOMException("Server deadline expired", "AbortError");
+      return remaining;
+    };
+    let attempt = await requestModernToolsList(url, baseHeaders, version, remainingMs());
+    let message = parseRpcBody(attempt.text);
 
     if (message?.error?.code === UNSUPPORTED_PROTOCOL_VERSION) {
-      const choice = chooseVersion(supportedFromError(message.error))
+      const choice = chooseVersion(supportedFromError(message.error));
       if (!choice) {
-        return fail(message.error.message ?? 'server supports no protocol version this CLI speaks')
+        return fail(message.error.message ?? "server supports no protocol version this CLI speaks");
       }
-      if (choice.era === 'legacy') {
-        return await probeLegacyHttpServer(server, baseHeaders, choice.version, remainingMs)
+      if (choice.era === "legacy") {
+        return await probeLegacyHttpServer(server, baseHeaders, choice.version, remainingMs);
       }
-      version = choice.version
-      attempt = await requestModernToolsList(url, baseHeaders, version, remainingMs())
-      message = parseRpcBody(attempt.text)
+      version = choice.version;
+      attempt = await requestModernToolsList(url, baseHeaders, version, remainingMs());
+      message = parseRpcBody(attempt.text);
     }
 
     // A reserved error code, or a 404 whose body names the missing method, identifies a
     // modern server. Falling back there would only produce a second, worse failure.
     if (isModernError(message?.error)) {
-      return fail(message?.error?.message ?? `tools/list returned HTTP ${String(attempt.response.status)}`)
+      return fail(
+        message?.error?.message ?? `tools/list returned HTTP ${String(attempt.response.status)}`,
+      );
     }
     if (attempt.response.status === 404 && message?.error?.code === METHOD_NOT_FOUND) {
-      return fail(message.error.message ?? 'server does not implement tools/list')
+      return fail(message.error.message ?? "server does not implement tools/list");
     }
 
     if (!attempt.response.ok || !message || message.error || message.result === undefined) {
-      return await probeLegacyHttpServer(server, baseHeaders, LEGACY_PROTOCOL_VERSION, remainingMs)
+      return await probeLegacyHttpServer(server, baseHeaders, LEGACY_PROTOCOL_VERSION, remainingMs);
     }
 
-    const tools: ProbedTool[] = []
-    let characters = 0
-    let page = 0
+    const tools: ProbedTool[] = [];
+    let characters = 0;
+    let page = 0;
     for (;;) {
-      const unusable = unusableResultError(message.result)
-      if (unusable) return fail(unusable)
+      const unusable = unusableResultError(message.result);
+      if (unusable) return fail(unusable);
 
-      tools.push(...extractTools(message.result))
-      characters += JSON.stringify(message.result ?? {}).length
+      tools.push(...extractTools(message.result));
+      characters += JSON.stringify(message.result ?? {}).length;
 
-      const cursor = nextToolsCursor(message.result)
-      page += 1
-      if (cursor === undefined || page >= MAX_TOOL_PAGES) break
+      const cursor = nextToolsCursor(message.result);
+      page += 1;
+      if (cursor === undefined || page >= MAX_TOOL_PAGES) break;
 
-      attempt = await requestModernToolsList(url, baseHeaders, version, remainingMs(), cursor)
-      message = parseRpcBody(attempt.text)
+      attempt = await requestModernToolsList(url, baseHeaders, version, remainingMs(), cursor);
+      message = parseRpcBody(attempt.text);
       if (!attempt.response.ok || !message || message.error || message.result === undefined) {
-        return fail(message?.error?.message ?? `tools/list page returned HTTP ${String(attempt.response.status)}`)
+        return fail(
+          message?.error?.message ??
+            `tools/list page returned HTTP ${String(attempt.response.status)}`,
+        );
       }
     }
 
-    remainingMs()
-    return { server: server.name, ok: true, tools, characters }
+    remainingMs();
+    return { server: server.name, ok: true, tools, characters };
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error)
+    const message = error instanceof Error ? error.message : String(error);
     return fail(
-      error instanceof Error && error.name === 'AbortError' ? `timed out after ${String(timeoutMs)}ms` : message,
-    )
+      error instanceof Error && error.name === "AbortError"
+        ? `timed out after ${String(timeoutMs)}ms`
+        : message,
+    );
   }
 }
 
@@ -833,16 +875,19 @@ async function probeHttpServer(server: ResolvedMcpServer, timeoutMs: number): Pr
  * an agent ever starts. Servers that still carry `${VAR}` placeholders are
  * skipped rather than started with a broken value.
  */
-export async function probeServerTools(server: ResolvedMcpServer, timeoutMs = 15000): Promise<ProbeResult> {
+export async function probeServerTools(
+  server: ResolvedMcpServer,
+  timeoutMs = 15000,
+): Promise<ProbeResult> {
   const unresolved = [
     server.url,
     server.command,
     ...(server.args ?? []),
     ...Object.values(server.env ?? {}),
-    ...Object.values(server.headers ?? {})
+    ...Object.values(server.headers ?? {}),
   ]
-    .filter((value): value is string => typeof value === 'string')
-    .some((value) => /\$\{[A-Z0-9_]+\}/.test(value))
+    .filter((value): value is string => typeof value === "string")
+    .some((value) => /\$\{[A-Z0-9_]+\}/.test(value));
 
   if (unresolved) {
     return {
@@ -850,20 +895,26 @@ export async function probeServerTools(server: ResolvedMcpServer, timeoutMs = 15
       ok: false,
       tools: [],
       characters: 0,
-      skipped: 'unresolved ${VAR} placeholder'
-    }
+      skipped: "unresolved ${VAR} placeholder",
+    };
   }
 
-  const projectRoot = pluginProjectRoot(server)
-  if (server.transport === 'stdio' && projectRoot) {
+  const projectRoot = pluginProjectRoot(server);
+  if (server.transport === "stdio" && projectRoot) {
     try {
-      await syncPluginData(projectRoot, [server], false, [])
+      await syncPluginData(projectRoot, [server], false, []);
     } catch (error) {
-      return { server: server.name, ok: false, tools: [], characters: 0, error: error instanceof Error ? error.message : String(error) }
+      return {
+        server: server.name,
+        ok: false,
+        tools: [],
+        characters: 0,
+        error: error instanceof Error ? error.message : String(error),
+      };
     }
   }
 
-  return server.transport === 'stdio'
+  return server.transport === "stdio"
     ? probeStdioServer(server, timeoutMs)
-    : probeHttpServer(server, timeoutMs)
+    : probeHttpServer(server, timeoutMs);
 }

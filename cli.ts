@@ -1,2 +1,2 @@
 /** Run the agents command-line interface. @module */
-import './dist/cli.js'
+import "./dist/cli.mjs";

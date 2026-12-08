@@ -1,81 +1,90 @@
-import path from 'node:path'
-import { createHash } from 'node:crypto'
-import { spawnSync } from 'node:child_process'
-import { chmod, mkdtemp, readFile, readdir, realpath, rename, stat, writeFile } from 'node:fs/promises'
-import { copyDir, ensureDir, pathExists, readJson, removeIfExists, writeJsonAtomic } from './fs.js'
-import { discoverSkills } from './skillsDiscovery.js'
-import { getProjectPaths } from './paths.js'
-import { loadAgentsConfig, updateAgentsConfig } from './config.js'
-import { ensureProjectGitignore } from './gitignore.js'
-import { validateServerName } from './mcpValidation.js'
-import { isSecretArgFlag, isSecretLikeKey } from './mcpSecrets.js'
-import type { McpServerDefinition, McpTransportType } from '../types.js'
+import path from "node:path";
+import { createHash } from "node:crypto";
+import { spawnSync } from "node:child_process";
+import {
+  chmod,
+  mkdtemp,
+  readFile,
+  readdir,
+  realpath,
+  rename,
+  stat,
+  writeFile,
+} from "node:fs/promises";
+import { copyDir, ensureDir, pathExists, readJson, removeIfExists, writeJsonAtomic } from "./fs.js";
+import { discoverSkills } from "./skillsDiscovery.js";
+import { getProjectPaths } from "./paths.js";
+import { loadAgentsConfig, updateAgentsConfig } from "./config.js";
+import { ensureProjectGitignore } from "./gitignore.js";
+import { validateServerName } from "./mcpValidation.js";
+import { isSecretArgFlag, isSecretLikeKey } from "./mcpSecrets.js";
+import type { McpServerDefinition, McpTransportType } from "../types.js";
 
-export const PLUGIN_SPEC_VERSION = '1.0.0'
-const EXPORT_INVENTORY = '.agents-export.json'
-export const PLUGIN_MANIFEST_SCHEMA = `https://agent-plugins.org/schemas/${PLUGIN_SPEC_VERSION}/plugin.schema.json`
-export const PLUGIN_MCP_SCHEMA = `https://agent-plugins.org/schemas/${PLUGIN_SPEC_VERSION}/mcp.schema.json`
+export const PLUGIN_SPEC_VERSION = "1.0.0";
+const EXPORT_INVENTORY = ".agents-export.json";
+export const PLUGIN_MANIFEST_SCHEMA = `https://agent-plugins.org/schemas/${PLUGIN_SPEC_VERSION}/plugin.schema.json`;
+export const PLUGIN_MCP_SCHEMA = `https://agent-plugins.org/schemas/${PLUGIN_SPEC_VERSION}/mcp.schema.json`;
 
 /** Top-level manifest fields the specification allows; anything else is rejected. */
 const ALLOWED_MANIFEST_FIELDS = new Set([
-  '$schema',
-  'name',
-  'version',
-  'description',
-  'author',
-  'homepage',
-  'repository',
-  'license',
-  'keywords',
-  'extensions'
-])
+  "$schema",
+  "name",
+  "version",
+  "description",
+  "author",
+  "homepage",
+  "repository",
+  "license",
+  "keywords",
+  "extensions",
+]);
 
-const PLUGIN_NAME_PATTERN = /^[a-z0-9](?:[a-z0-9]|[-.](?=[a-z0-9]))*$/
+const PLUGIN_NAME_PATTERN = /^[a-z0-9](?:[a-z0-9]|[-.](?=[a-z0-9]))*$/;
 
 export interface PluginManifest {
-  $schema: string
-  name: string
-  version?: string
-  description?: string
-  author?: string
-  homepage?: string
-  repository?: string
-  license?: string
-  keywords?: string[]
-  extensions?: Record<string, unknown>
+  $schema: string;
+  name: string;
+  version?: string;
+  description?: string;
+  author?: string;
+  homepage?: string;
+  repository?: string;
+  license?: string;
+  keywords?: string[];
+  extensions?: Record<string, unknown>;
 }
 
 export interface PluginMcpFile {
-  $schema: string
-  mcpServers: Record<string, PluginMcpServer>
+  $schema: string;
+  mcpServers: Record<string, PluginMcpServer>;
 }
 
 export interface PluginMcpServer {
-  type: 'stdio' | 'streamable-http' | 'sse'
-  command?: string
-  args?: string[]
-  env?: Record<string, string>
-  cwd?: string
-  url?: string
-  headers?: Record<string, string>
+  type: "stdio" | "streamable-http" | "sse";
+  command?: string;
+  args?: string[];
+  env?: Record<string, string>;
+  cwd?: string;
+  url?: string;
+  headers?: Record<string, string>;
 }
 
 /** Validate a plugin name against the specification's character rules. */
 export function validatePluginName(name: string): void {
   if (name.length < 1 || name.length > 64) {
-    throw new Error(`Invalid plugin name "${name}": use 1-64 characters.`)
+    throw new Error(`Invalid plugin name "${name}": use 1-64 characters.`);
   }
   if (!PLUGIN_NAME_PATTERN.test(name)) {
     throw new Error(
       `Invalid plugin name "${name}": lowercase letters, digits, single hyphens and periods only, starting and ending with an alphanumeric.`,
-    )
+    );
   }
 }
 
 /** Map an agents transport to the plugin spec's transport name. */
-function toPluginTransport(transport: McpTransportType): PluginMcpServer['type'] {
-  if (transport === 'stdio') return 'stdio'
-  return transport === 'sse' ? 'sse' : 'streamable-http'
+function toPluginTransport(transport: McpTransportType): PluginMcpServer["type"] {
+  if (transport === "stdio") return "stdio";
+  return transport === "sse" ? "sse" : "streamable-http";
 }
 
 /**
@@ -86,32 +95,32 @@ function toPluginTransport(transport: McpTransportType): PluginMcpServer['type']
  * placeholder the committed file already carries.
  */
 export function buildPluginMcp(servers: Record<string, McpServerDefinition>): {
-  file: PluginMcpFile
-  warnings: string[]
-  requiredEnv: string[]
+  file: PluginMcpFile;
+  warnings: string[];
+  requiredEnv: string[];
   /** Fields whose literal value looks like a credential; the export refuses to ship them. */
-  literalSecrets: string[]
+  literalSecrets: string[];
 } {
-  const warnings: string[] = []
-  const requiredEnv = new Set<string>()
-  const literalSecrets: string[] = []
-  const mcpServers: Record<string, PluginMcpServer> = {}
+  const warnings: string[] = [];
+  const requiredEnv = new Set<string>();
+  const literalSecrets: string[] = [];
+  const mcpServers: Record<string, PluginMcpServer> = {};
 
   // ${PLUGIN_ROOT} and ${PLUGIN_DATA} are expanded by the plugin client itself,
   // and ${PROJECT_ROOT} is rewritten to ${PLUGIN_ROOT}, so none of them is required env.
-  const clientPlaceholders = new Set(['PROJECT_ROOT', 'PLUGIN_ROOT', 'PLUGIN_DATA'])
+  const clientPlaceholders = new Set(["PROJECT_ROOT", "PLUGIN_ROOT", "PLUGIN_DATA"]);
 
   /** Rewrite the project placeholder and record every other variable the value needs. */
   const normalize = (value: string): string => {
     const rewritten = value
-      .replaceAll('${PROJECT_ROOT}/.agents/plugin-data/', '${PLUGIN_DATA}/')
-      .replaceAll('${PROJECT_ROOT}', '${PLUGIN_ROOT}')
+      .replaceAll("${PROJECT_ROOT}/.agents/plugin-data/", "${PLUGIN_DATA}/")
+      .replaceAll("${PROJECT_ROOT}", "${PLUGIN_ROOT}");
     for (const match of rewritten.matchAll(/\$\{([A-Z0-9_]+)(?::-[^}]*)?\}/g)) {
-      const key = match[1]
-      if (key && !clientPlaceholders.has(key)) requiredEnv.add(key)
+      const key = match[1];
+      if (key && !clientPlaceholders.has(key)) requiredEnv.add(key);
     }
-    return rewritten
-  }
+    return rewritten;
+  };
 
   /**
    * Flag a credential-shaped field that would publish a literal value.
@@ -119,121 +128,132 @@ export function buildPluginMcp(servers: Record<string, McpServerDefinition>): {
    * Only a bare `${VAR}` reference is safe. `${VAR:-sk-live-...}` is not: the fallback
    * is a literal and travels with the package, and neither is `Bearer abc123`.
    */
-  const checkLiteralSecret = (serverName: string, field: string, key: string, value: string, credential = isSecretLikeKey(key)): void => {
-    if (!credential) return
-    const withoutRefs = value.replace(/\$\{[A-Z0-9_]+\}/g, '')
-    const hasReference = withoutRefs !== value
-    const hasFallback = /\$\{[A-Z0-9_]+:-/.test(value)
+  const checkLiteralSecret = (
+    serverName: string,
+    field: string,
+    key: string,
+    value: string,
+    credential = isSecretLikeKey(key),
+  ): void => {
+    if (!credential) return;
+    const withoutRefs = value.replace(/\$\{[A-Z0-9_]+\}/g, "");
+    const hasReference = withoutRefs !== value;
+    const hasFallback = /\$\{[A-Z0-9_]+:-/.test(value);
     // A prefix such as "Bearer " is fine; anything else left over is a literal.
-    const leftover = withoutRefs.replace(/^\s*(?:Bearer|Token|Basic)?\s*/i, '').trim()
-    if (hasReference && !hasFallback && leftover.length === 0) return
-    literalSecrets.push(`${serverName}.${field}.${key}`)
-  }
+    const leftover = withoutRefs.replace(/^\s*(?:Bearer|Token|Basic)?\s*/i, "").trim();
+    if (hasReference && !hasFallback && leftover.length === 0) return;
+    literalSecrets.push(`${serverName}.${field}.${key}`);
+  };
 
   for (const name of Object.keys(servers).sort((a, b) => a.localeCompare(b))) {
-    const server = servers[name]
-    if (!server || server.enabled === false) continue
+    const server = servers[name];
+    if (!server || server.enabled === false) continue;
 
-    if (server.transport === 'stdio') {
+    if (server.transport === "stdio") {
       if (!server.command) {
-        warnings.push(`Server "${name}" has no command; skipped in the plugin.`)
-        continue
+        warnings.push(`Server "${name}" has no command; skipped in the plugin.`);
+        continue;
       }
-      const command = normalize(server.command).replace(/^\$\{PLUGIN_ROOT\}\//, './')
-      const args = (server.args ?? []).map(normalize)
+      const command = normalize(server.command).replace(/^\$\{PLUGIN_ROOT\}\//, "./");
+      const args = (server.args ?? []).map(normalize);
       for (const [index, arg] of args.entries()) {
-        const inline = arg.match(/^(--?[^=]+)=(.*)$/s)
-        const value = index > 0 && isSecretArgFlag(args[index - 1]) && !arg.startsWith('-')
-          ? arg
-          : inline && isSecretArgFlag(inline[1]) ? inline[2] : undefined
-        if (value !== undefined) checkLiteralSecret(name, 'args', String(index), value, true)
+        const inline = arg.match(/^(--?[^=]+)=(.*)$/s);
+        const value =
+          index > 0 && isSecretArgFlag(args[index - 1]) && !arg.startsWith("-")
+            ? arg
+            : inline && isSecretArgFlag(inline[1])
+              ? inline[2]
+              : undefined;
+        if (value !== undefined) checkLiteralSecret(name, "args", String(index), value, true);
       }
       const env = server.env
         ? Object.fromEntries(
             Object.entries(server.env).map(([key, value]) => {
-              checkLiteralSecret(name, 'env', key, value)
-              return [key, normalize(value)]
+              checkLiteralSecret(name, "env", key, value);
+              return [key, normalize(value)];
             }),
           )
-        : undefined
+        : undefined;
 
       mcpServers[name] = {
-        type: 'stdio',
+        type: "stdio",
         command,
         ...(args.length > 0 ? { args } : {}),
         ...(env ? { env } : {}),
-        ...(server.cwd ? { cwd: normalize(server.cwd) } : {})
-      }
-      continue
+        ...(server.cwd ? { cwd: normalize(server.cwd) } : {}),
+      };
+      continue;
     }
 
     if (!server.url) {
-      warnings.push(`Server "${name}" has no url; skipped in the plugin.`)
-      continue
+      warnings.push(`Server "${name}" has no url; skipped in the plugin.`);
+      continue;
     }
 
     const headers = server.headers
       ? Object.fromEntries(
           Object.entries(server.headers).map(([key, value]) => {
-            checkLiteralSecret(name, 'headers', key, value)
-            return [key, normalize(value)]
+            checkLiteralSecret(name, "headers", key, value);
+            return [key, normalize(value)];
           }),
         )
-      : undefined
+      : undefined;
 
-    if (server.transport === 'sse') {
-      warnings.push(`Server "${name}" uses the deprecated sse transport; plugin clients may drop it within a year.`)
+    if (server.transport === "sse") {
+      warnings.push(
+        `Server "${name}" uses the deprecated sse transport; plugin clients may drop it within a year.`,
+      );
     }
     mcpServers[name] = {
       type: toPluginTransport(server.transport),
       url: normalize(server.url),
-      ...(headers ? { headers } : {})
-    }
+      ...(headers ? { headers } : {}),
+    };
   }
 
   return {
     file: { $schema: PLUGIN_MCP_SCHEMA, mcpServers },
     warnings,
     requiredEnv: [...requiredEnv].sort(),
-    literalSecrets: literalSecrets.sort()
-  }
+    literalSecrets: literalSecrets.sort(),
+  };
 }
 
 export interface ExportPluginOptions {
-  projectRoot: string
-  outDir: string
-  name: string
-  version?: string
-  description?: string
-  author?: string
-  license?: string
+  projectRoot: string;
+  outDir: string;
+  name: string;
+  version?: string;
+  description?: string;
+  author?: string;
+  license?: string;
   /** Ship credential-shaped fields that hold literal values instead of refusing. */
-  allowLiteralSecrets?: boolean
+  allowLiteralSecrets?: boolean;
 }
 
 export interface ExportPluginResult {
-  outDir: string
-  serverCount: number
-  skillCount: number
-  requiredEnv: string[]
-  warnings: string[]
+  outDir: string;
+  serverCount: number;
+  skillCount: number;
+  requiredEnv: string[];
+  warnings: string[];
 }
 
 /** Write an Agent Plugins v1 package built from the project's `.agents` directory. */
 export async function exportPlugin(options: ExportPluginOptions): Promise<ExportPluginResult> {
-  validatePluginName(options.name)
+  validatePluginName(options.name);
 
-  const paths = getProjectPaths(options.projectRoot)
-  const config = await loadAgentsConfig(options.projectRoot)
-  const { file, warnings, requiredEnv, literalSecrets } = buildPluginMcp(config.mcp.servers)
+  const paths = getProjectPaths(options.projectRoot);
+  const config = await loadAgentsConfig(options.projectRoot);
+  const { file, warnings, requiredEnv, literalSecrets } = buildPluginMcp(config.mcp.servers);
 
   // A package is meant to be published; a literal token in the committed config would
   // travel with it.
   if (literalSecrets.length > 0 && options.allowLiteralSecrets !== true) {
     throw new Error(
-      `Refusing to export: ${literalSecrets.join(', ')} hold literal values that look like credentials. `
-      + 'Replace them with ${VAR} placeholders, or pass --allow-literal-secrets if they are not secret.',
-    )
+      `Refusing to export: ${literalSecrets.join(", ")} hold literal values that look like credentials. ` +
+        "Replace them with ${VAR} placeholders, or pass --allow-literal-secrets if they are not secret.",
+    );
   }
 
   const manifest: PluginManifest = {
@@ -242,378 +262,492 @@ export async function exportPlugin(options: ExportPluginOptions): Promise<Export
     ...(options.version ? { version: options.version } : {}),
     ...(options.description ? { description: options.description } : {}),
     ...(options.author ? { author: options.author } : {}),
-    ...(options.license ? { license: options.license } : {})
-  }
+    ...(options.license ? { license: options.license } : {}),
+  };
 
-  const outDir = path.resolve(options.outDir)
+  const outDir = path.resolve(options.outDir);
   const [realOutput, realSource] = await Promise.all([
-    resolveProspectivePath(outDir), resolveProspectivePath(paths.agentsDir)
-  ])
+    resolveProspectivePath(outDir),
+    resolveProspectivePath(paths.agentsDir),
+  ]);
   if (containsPath(realOutput, realSource) || containsPath(realSource, realOutput)) {
-    throw new Error('Plugin output must not overlap the .agents source directory. Choose a separate output directory.')
+    throw new Error(
+      "Plugin output must not overlap the .agents source directory. Choose a separate output directory.",
+    );
   }
-  const discovery = await discoverSkills(paths.agentsSkillsDir)
+  const discovery = await discoverSkills(paths.agentsSkillsDir);
   if (discovery.duplicates.length > 0) {
-    throw new Error(`Cannot export duplicate skill names: ${discovery.duplicates.map(item => item.name).join(', ')}.`)
+    throw new Error(
+      `Cannot export duplicate skill names: ${discovery.duplicates.map((item) => item.name).join(", ")}.`,
+    );
   }
-  const checkedGroups = new Set<string>()
-  for (const skill of discovery.skills.filter(item => item.relativePath.includes('/'))) {
+  const checkedGroups = new Set<string>();
+  for (const skill of discovery.skills.filter((item) => item.relativePath.includes("/"))) {
     if (await pathExists(path.join(paths.agentsSkillsDir, skill.name))) {
-      throw new Error(`Cannot flatten skill "${skill.relativePath}": "${skill.name}" is already a shared resource path.`)
+      throw new Error(
+        `Cannot flatten skill "${skill.relativePath}": "${skill.name}" is already a shared resource path.`,
+      );
     }
-    for (let group = path.dirname(skill.sourcePath); group !== paths.agentsSkillsDir; group = path.dirname(group)) {
-      if (checkedGroups.has(group)) break
-      checkedGroups.add(group)
+    for (
+      let group = path.dirname(skill.sourcePath);
+      group !== paths.agentsSkillsDir;
+      group = path.dirname(group)
+    ) {
+      if (checkedGroups.has(group)) break;
+      checkedGroups.add(group);
       for (const entry of await readdir(group)) {
-        if (entry === '.git') continue
-        const candidate = path.join(group, entry)
-        if (!discovery.skills.some(item => containsPath(candidate, item.sourcePath))) {
-          throw new Error(`Cannot flatten skill "${skill.relativePath}" with shared resources in its group. Move supporting files inside each skill before exporting.`)
+        if (entry === ".git") continue;
+        const candidate = path.join(group, entry);
+        if (!discovery.skills.some((item) => containsPath(candidate, item.sourcePath))) {
+          throw new Error(
+            `Cannot flatten skill "${skill.relativePath}" with shared resources in its group. Move supporting files inside each skill before exporting.`,
+          );
         }
       }
     }
   }
-  await ensureDir(outDir)
-  await writeJsonAtomic(path.join(outDir, 'plugin.json'), manifest)
-  await writeJsonAtomic(path.join(outDir, 'mcp.json'), file)
+  await ensureDir(outDir);
+  await writeJsonAtomic(path.join(outDir, "plugin.json"), manifest);
+  await writeJsonAtomic(path.join(outDir, "mcp.json"), file);
 
   // Imported servers retain their package-relative paths when bundled again.
   // Ship only referenced snapshots, never the writable plugin-data directory.
-  const runtimeOut = path.join(outDir, '.agents/plugins')
+  const runtimeOut = path.join(outDir, ".agents/plugins");
   if (!containsPath(realOutput, await resolveProspectivePath(runtimeOut))) {
-    throw new Error('Plugin runtime output must stay inside the output directory.')
+    throw new Error("Plugin runtime output must stay inside the output directory.");
   }
-  await removeIfExists(runtimeOut)
-  const runtimeNames = new Set([...JSON.stringify(file).matchAll(/(?:\$\{PLUGIN_ROOT\}|\.)\/\.agents\/plugins\/([A-Za-z0-9_.-]+)/g)].map(match => match[1]))
+  await removeIfExists(runtimeOut);
+  const runtimeNames = new Set(
+    [
+      ...JSON.stringify(file).matchAll(
+        /(?:\$\{PLUGIN_ROOT\}|\.)\/\.agents\/plugins\/([A-Za-z0-9_.-]+)/g,
+      ),
+    ].map((match) => match[1]),
+  );
   for (const name of runtimeNames) {
-    if (name === '.' || name === '..') throw new Error('Plugin runtime path must stay inside .agents/plugins.')
-    await copyContainedPluginAssets(path.join(paths.agentsDir, 'plugins', name), path.join(runtimeOut, name))
+    if (name === "." || name === "..")
+      throw new Error("Plugin runtime path must stay inside .agents/plugins.");
+    await copyContainedPluginAssets(
+      path.join(paths.agentsDir, "plugins", name),
+      path.join(runtimeOut, name),
+    );
   }
 
   // Always replace the previous skills directory: a re-export of a project that lost a
   // skill must not keep shipping it.
-  const skillsOut = path.join(outDir, 'skills')
-  await removeIfExists(skillsOut)
+  const skillsOut = path.join(outDir, "skills");
+  await removeIfExists(skillsOut);
 
-  const skillCount = discovery.skills.length
+  const skillCount = discovery.skills.length;
   if (await pathExists(paths.agentsSkillsDir)) {
-    await copyContainedPluginAssets(paths.agentsSkillsDir, skillsOut)
+    await copyContainedPluginAssets(paths.agentsSkillsDir, skillsOut);
   }
-  for (const skill of discovery.skills.filter(item => item.relativePath.includes('/'))) {
-    await copyContainedPluginAssets(skill.sourcePath, path.join(skillsOut, skill.name), paths.agentsSkillsDir)
+  for (const skill of discovery.skills.filter((item) => item.relativePath.includes("/"))) {
+    await copyContainedPluginAssets(
+      skill.sourcePath,
+      path.join(skillsOut, skill.name),
+      paths.agentsSkillsDir,
+    );
   }
-  await writeExportInventory(outDir)
+  await writeExportInventory(outDir);
 
   return {
     outDir,
     serverCount: Object.keys(file.mcpServers).length,
     skillCount,
     requiredEnv,
-    warnings
-  }
+    warnings,
+  };
 }
 
 /** Resolve symlinked ancestors even when the final output does not exist yet. */
 async function resolveProspectivePath(target: string): Promise<string> {
   try {
-    return await realpath(target)
+    return await realpath(target);
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error
-    const parent = path.dirname(target)
-    if (parent === target) throw error
-    return path.join(await resolveProspectivePath(parent), path.basename(target))
+    if ((error as NodeJS.ErrnoException).code !== "ENOENT") throw error;
+    const parent = path.dirname(target);
+    if (parent === target) throw error;
+    return path.join(await resolveProspectivePath(parent), path.basename(target));
   }
 }
 
 function containsPath(parent: string, child: string): boolean {
-  const relative = path.relative(parent, child)
-  return relative === '' || (!relative.startsWith(`..${path.sep}`) && relative !== '..' && !path.isAbsolute(relative))
+  const relative = path.relative(parent, child);
+  return (
+    relative === "" ||
+    (!relative.startsWith(`..${path.sep}`) && relative !== ".." && !path.isAbsolute(relative))
+  );
 }
 
 /** Materialize contained assets, retaining executable permissions and rejecting cycles. */
-async function copyContainedPluginAssets(sourceRoot: string, destinationRoot: string, boundaryRoot = sourceRoot, hash?: ReturnType<typeof createHash>, ignored = new Set<string>(), allowed?: Set<string>): Promise<void> {
-  const boundary = await realpath(boundaryRoot)
+async function copyContainedPluginAssets(
+  sourceRoot: string,
+  destinationRoot: string,
+  boundaryRoot = sourceRoot,
+  hash?: ReturnType<typeof createHash>,
+  ignored = new Set<string>(),
+  allowed?: Set<string>,
+): Promise<void> {
+  const boundary = await realpath(boundaryRoot);
   const isIgnored = (file: string): boolean => {
     for (let current = file; containsPath(boundary, current); current = path.dirname(current)) {
-      if (ignored.has(current)) return true
-      if (current === boundary) break
+      if (ignored.has(current)) return true;
+      if (current === boundary) break;
     }
-    return false
-  }
+    return false;
+  };
   const copy = async (source: string, relative: string, ancestors: Set<string>): Promise<void> => {
-    if (isIgnored(source)) return
-    const resolved = await realpath(source)
-    if (isIgnored(resolved)) return
+    if (isIgnored(source)) return;
+    const resolved = await realpath(source);
+    if (isIgnored(resolved)) return;
     if (!containsPath(boundary, resolved)) {
-      throw new Error(`Plugin asset "${relative}" links outside the plugin directory.`)
+      throw new Error(`Plugin asset "${relative}" links outside the plugin directory.`);
     }
-    if (allowed && !allowed.has(source)) return
-    const info = await stat(resolved)
-    const destination = path.join(destinationRoot, relative)
+    if (allowed && !allowed.has(source)) return;
+    const info = await stat(resolved);
+    const destination = path.join(destinationRoot, relative);
     if (info.isDirectory()) {
-      if (ancestors.has(resolved)) throw new Error(`Plugin asset "${relative}" contains a symlink cycle.`)
-      await ensureDir(destination)
-      hash?.update(JSON.stringify(['directory', relative]))
-      const nextAncestors = new Set([...ancestors, resolved])
+      if (ancestors.has(resolved))
+        throw new Error(`Plugin asset "${relative}" contains a symlink cycle.`);
+      await ensureDir(destination);
+      hash?.update(JSON.stringify(["directory", relative]));
+      const nextAncestors = new Set([...ancestors, resolved]);
       for (const entry of (await readdir(resolved)).sort()) {
-        if (entry === '.git') continue
-        await copy(path.join(resolved, entry), path.join(relative, entry), nextAncestors)
+        if (entry === ".git") continue;
+        await copy(path.join(resolved, entry), path.join(relative, entry), nextAncestors);
       }
     } else if (info.isFile()) {
-      const content = await readFile(resolved)
-      const mode = info.mode & 0o777
-      hash?.update(JSON.stringify(['file', relative, mode, content.length]))
-      hash?.update(content)
-      await writeFile(destination, content)
-      await chmod(destination, mode)
+      const content = await readFile(resolved);
+      const mode = info.mode & 0o777;
+      hash?.update(JSON.stringify(["file", relative, mode, content.length]));
+      hash?.update(content);
+      await writeFile(destination, content);
+      await chmod(destination, mode);
     } else {
-      throw new Error(`Plugin asset "${relative}" is not a regular file or directory.`)
+      throw new Error(`Plugin asset "${relative}" is not a regular file or directory.`);
     }
-  }
-  await copy(sourceRoot, '', new Set())
+  };
+  await copy(sourceRoot, "", new Set());
 }
 
 /** Record exactly the files produced by export, even when its output is gitignored. */
 async function writeExportInventory(outDir: string): Promise<void> {
-  const files: Record<string, string> = {}
-  const directories: string[] = []
+  const files: Record<string, string> = {};
+  const directories: string[] = [];
   const visit = async (relative: string): Promise<void> => {
-    const absolute = path.join(outDir, relative)
-    if (!(await pathExists(absolute))) return
+    const absolute = path.join(outDir, relative);
+    if (!(await pathExists(absolute))) return;
     if ((await stat(absolute)).isDirectory()) {
-      directories.push(relative)
-      for (const entry of (await readdir(absolute)).sort()) await visit(path.posix.join(relative, entry))
+      directories.push(relative);
+      for (const entry of (await readdir(absolute)).sort())
+        await visit(path.posix.join(relative, entry));
     } else {
-      files[relative] = createHash('sha256').update(await readFile(absolute)).digest('hex')
+      files[relative] = createHash("sha256")
+        .update(await readFile(absolute))
+        .digest("hex");
     }
-  }
-  for (const relative of ['plugin.json', 'mcp.json', 'skills', '.agents/plugins']) await visit(relative)
-  await writeJsonAtomic(path.join(outDir, EXPORT_INVENTORY), { version: 1, files, directories })
+  };
+  for (const relative of ["plugin.json", "mcp.json", "skills", ".agents/plugins"])
+    await visit(relative);
+  await writeJsonAtomic(path.join(outDir, EXPORT_INVENTORY), { version: 1, files, directories });
 }
 
 /** Trust an export inventory only for contained files whose contents still match it. */
 async function exportedPluginAssets(sourceRoot: string): Promise<Set<string> | undefined> {
-  const inventoryPath = path.join(sourceRoot, EXPORT_INVENTORY)
-  if (!(await pathExists(inventoryPath))) return undefined
-  const inventory = await readJson<{ version?: unknown; files?: unknown; directories?: unknown }>(inventoryPath)
-  const directories = inventory.directories ?? []
-  if (inventory.version !== 1 || !isStringRecord(inventory.files)
-    || !Array.isArray(directories) || !directories.every((entry): entry is string => typeof entry === 'string')
-    || !Object.hasOwn(inventory.files, 'plugin.json') || !Object.hasOwn(inventory.files, 'mcp.json')) {
-    throw new Error('Invalid plugin export inventory; export the package again.')
+  const inventoryPath = path.join(sourceRoot, EXPORT_INVENTORY);
+  if (!(await pathExists(inventoryPath))) return undefined;
+  const inventory = await readJson<{ version?: unknown; files?: unknown; directories?: unknown }>(
+    inventoryPath,
+  );
+  const directories = inventory.directories ?? [];
+  if (
+    inventory.version !== 1 ||
+    !isStringRecord(inventory.files) ||
+    !Array.isArray(directories) ||
+    !directories.every((entry): entry is string => typeof entry === "string") ||
+    !Object.hasOwn(inventory.files, "plugin.json") ||
+    !Object.hasOwn(inventory.files, "mcp.json")
+  ) {
+    throw new Error("Invalid plugin export inventory; export the package again.");
   }
-  const allowed = new Set([sourceRoot, inventoryPath])
+  const allowed = new Set([sourceRoot, inventoryPath]);
   for (const relative of [...Object.keys(inventory.files), ...directories]) {
-    if (!relative || relative.includes('\\') || path.posix.isAbsolute(relative)
-      || path.posix.normalize(relative) !== relative || relative === '..' || relative.startsWith('../')) {
-      throw new Error('Plugin export inventory contains an unsafe path.')
+    if (
+      !relative ||
+      relative.includes("\\") ||
+      path.posix.isAbsolute(relative) ||
+      path.posix.normalize(relative) !== relative ||
+      relative === ".." ||
+      relative.startsWith("../")
+    ) {
+      throw new Error("Plugin export inventory contains an unsafe path.");
     }
-    const file = path.join(sourceRoot, relative)
-    const digest = inventory.files[relative]
-    const info = await stat(file)
-    const matches = digest === undefined ? info.isDirectory()
-      : info.isFile() && createHash('sha256').update(await readFile(file)).digest('hex') === digest
+    const file = path.join(sourceRoot, relative);
+    const digest = inventory.files[relative];
+    const info = await stat(file);
+    const matches =
+      digest === undefined
+        ? info.isDirectory()
+        : info.isFile() &&
+          createHash("sha256")
+            .update(await readFile(file))
+            .digest("hex") === digest;
     if (!containsPath(sourceRoot, await realpath(file)) || !matches) {
-      throw new Error(`Exported plugin asset "${relative}" changed; export the package again.`)
+      throw new Error(`Exported plugin asset "${relative}" changed; export the package again.`);
     }
-    for (let current = file; current !== sourceRoot; current = path.dirname(current)) allowed.add(current)
+    for (let current = file; current !== sourceRoot; current = path.dirname(current))
+      allowed.add(current);
   }
-  return allowed
+  return allowed;
 }
 
 /** Honor Git's inherited, repository-local and global ignore rules for local assets. */
 async function ignoredPluginAssets(sourceRoot: string): Promise<Set<string>> {
-  let ancestor = sourceRoot
-  while (!(await pathExists(path.join(ancestor, '.git')))) {
-    const parent = path.dirname(ancestor)
-    if (parent === ancestor) return new Set()
-    ancestor = parent
+  let ancestor = sourceRoot;
+  while (!(await pathExists(path.join(ancestor, ".git")))) {
+    const parent = path.dirname(ancestor);
+    if (parent === ancestor) return new Set();
+    ancestor = parent;
   }
-  const result = spawnSync('git', ['-C', ancestor, 'ls-files', '--others', '--ignored', '--exclude-standard', '--directory', '-z', '--', path.relative(ancestor, sourceRoot) || '.'], {
-    encoding: 'utf8', timeout: 10_000, maxBuffer: 16 * 1024 * 1024
-  })
-  if (result.status !== 0) throw new Error('Cannot read Git ignore rules for this plugin; refusing to copy potentially private files.')
-  const ignored = result.stdout.split('\0').filter(Boolean).map(file => path.resolve(ancestor, file))
-  if (ignored.some(file => containsPath(file, sourceRoot))) {
-    throw new Error('Plugin source is ignored by Git. Import a package produced by agents plugin export, or move the package outside the ignored directory.')
+  const result = spawnSync(
+    "git",
+    [
+      "-C",
+      ancestor,
+      "ls-files",
+      "--others",
+      "--ignored",
+      "--exclude-standard",
+      "--directory",
+      "-z",
+      "--",
+      path.relative(ancestor, sourceRoot) || ".",
+    ],
+    {
+      encoding: "utf8",
+      timeout: 10_000,
+      maxBuffer: 16 * 1024 * 1024,
+    },
+  );
+  if (result.status !== 0)
+    throw new Error(
+      "Cannot read Git ignore rules for this plugin; refusing to copy potentially private files.",
+    );
+  const ignored = result.stdout
+    .split("\0")
+    .filter(Boolean)
+    .map((file) => path.resolve(ancestor, file));
+  if (ignored.some((file) => containsPath(file, sourceRoot))) {
+    throw new Error(
+      "Plugin source is ignored by Git. Import a package produced by agents plugin export, or move the package outside the ignored directory.",
+    );
   }
-  return new Set(ignored)
+  return new Set(ignored);
 }
 
 /** Install a self-contained snapshot without following links outside the package. */
-async function installPluginSnapshot(pluginDir: string, pluginsDir: string, name: string): Promise<string> {
-  const sourceRoot = await realpath(pluginDir)
-  const allowed = await exportedPluginAssets(sourceRoot)
-  const ignored = allowed ? new Set<string>() : await ignoredPluginAssets(sourceRoot)
-  const installRoot = await resolveProspectivePath(pluginsDir)
+async function installPluginSnapshot(
+  pluginDir: string,
+  pluginsDir: string,
+  name: string,
+): Promise<string> {
+  const sourceRoot = await realpath(pluginDir);
+  const allowed = await exportedPluginAssets(sourceRoot);
+  const ignored = allowed ? new Set<string>() : await ignoredPluginAssets(sourceRoot);
+  const installRoot = await resolveProspectivePath(pluginsDir);
   if (containsPath(sourceRoot, installRoot)) {
-    throw new Error('Plugin source must not contain its .agents/plugins installation directory.')
+    throw new Error("Plugin source must not contain its .agents/plugins installation directory.");
   }
-  await ensureDir(installRoot)
-  const staging = await mkdtemp(path.join(installRoot, '.staging-'))
-  const hash = createHash('sha256')
+  await ensureDir(installRoot);
+  const staging = await mkdtemp(path.join(installRoot, ".staging-"));
+  const hash = createHash("sha256");
 
   try {
-    await copyContainedPluginAssets(sourceRoot, staging, sourceRoot, hash, ignored, allowed)
-    const installed = path.join(installRoot, `${name}-${hash.digest('hex')}`)
-    if (!(await pathExists(installed))) await rename(staging, installed)
-    return path.join(path.resolve(pluginsDir), path.basename(installed))
+    await copyContainedPluginAssets(sourceRoot, staging, sourceRoot, hash, ignored, allowed);
+    const installed = path.join(installRoot, `${name}-${hash.digest("hex")}`);
+    if (!(await pathExists(installed))) await rename(staging, installed);
+    return path.join(path.resolve(pluginsDir), path.basename(installed));
   } finally {
-    await removeIfExists(staging)
+    await removeIfExists(staging);
   }
 }
 
 /** Check that a value read from an untrusted plugin has the type the spec requires. */
 function isStringArray(value: unknown): boolean {
-  return Array.isArray(value) && value.every((item) => typeof item === 'string')
+  return Array.isArray(value) && value.every((item) => typeof item === "string");
 }
 
 /** Whether a value is an object whose values are all strings. */
 function isStringRecord(value: unknown): value is Record<string, string> {
   return (
-    typeof value === 'object'
-    && value !== null
-    && !Array.isArray(value)
-    && Object.values(value as Record<string, unknown>).every((item) => typeof item === 'string')
-  )
+    typeof value === "object" &&
+    value !== null &&
+    !Array.isArray(value) &&
+    Object.values(value as Record<string, unknown>).every((item) => typeof item === "string")
+  );
 }
 
 export interface ValidatePluginResult {
-  ok: boolean
-  errors: string[]
-  warnings: string[]
-  serverCount: number
-  skillCount: number
+  ok: boolean;
+  errors: string[];
+  warnings: string[];
+  serverCount: number;
+  skillCount: number;
 }
 
 /** Check a plugin directory against the Agent Plugins v1 rules. */
 export async function validatePlugin(pluginDir: string): Promise<ValidatePluginResult> {
-  const errors: string[] = []
-  const warnings: string[] = []
-  const dir = path.resolve(pluginDir)
+  const errors: string[] = [];
+  const warnings: string[] = [];
+  const dir = path.resolve(pluginDir);
 
-  const manifestPath = path.join(dir, 'plugin.json')
+  const manifestPath = path.join(dir, "plugin.json");
   if (!(await pathExists(manifestPath))) {
-    return { ok: false, errors: [`Missing ${manifestPath}`], warnings, serverCount: 0, skillCount: 0 }
+    return {
+      ok: false,
+      errors: [`Missing ${manifestPath}`],
+      warnings,
+      serverCount: 0,
+      skillCount: 0,
+    };
   }
 
-  let manifest: Record<string, unknown>
+  let manifest: Record<string, unknown>;
   try {
-    manifest = await readJson<Record<string, unknown>>(manifestPath)
+    manifest = await readJson<Record<string, unknown>>(manifestPath);
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error)
-    return { ok: false, errors: [`plugin.json is not valid JSON: ${message}`], warnings, serverCount: 0, skillCount: 0 }
+    const message = error instanceof Error ? error.message : String(error);
+    return {
+      ok: false,
+      errors: [`plugin.json is not valid JSON: ${message}`],
+      warnings,
+      serverCount: 0,
+      skillCount: 0,
+    };
   }
 
   if (manifest.$schema !== PLUGIN_MANIFEST_SCHEMA) {
-    errors.push(`plugin.json $schema must be "${PLUGIN_MANIFEST_SCHEMA}"`)
+    errors.push(`plugin.json $schema must be "${PLUGIN_MANIFEST_SCHEMA}"`);
   }
-  if (typeof manifest.name !== 'string') {
-    errors.push('plugin.json is missing the required "name" field')
+  if (typeof manifest.name !== "string") {
+    errors.push('plugin.json is missing the required "name" field');
   } else {
     try {
-      validatePluginName(manifest.name)
+      validatePluginName(manifest.name);
     } catch (error) {
-      errors.push(error instanceof Error ? error.message : String(error))
+      errors.push(error instanceof Error ? error.message : String(error));
     }
   }
   for (const key of Object.keys(manifest)) {
     if (!ALLOWED_MANIFEST_FIELDS.has(key)) {
-      errors.push(`plugin.json has field "${key}", which the specification does not allow at the top level`)
+      errors.push(
+        `plugin.json has field "${key}", which the specification does not allow at the top level`,
+      );
     }
   }
 
-  let serverCount = 0
-  const mcpPath = path.join(dir, 'mcp.json')
+  let serverCount = 0;
+  const mcpPath = path.join(dir, "mcp.json");
   if (await pathExists(mcpPath)) {
     try {
-      const mcp = await readJson<Record<string, unknown>>(mcpPath)
+      const mcp = await readJson<Record<string, unknown>>(mcpPath);
       if (mcp.$schema !== PLUGIN_MCP_SCHEMA) {
-        errors.push(`mcp.json $schema must be "${PLUGIN_MCP_SCHEMA}"`)
+        errors.push(`mcp.json $schema must be "${PLUGIN_MCP_SCHEMA}"`);
       }
-      const servers = mcp.mcpServers
-      if (typeof servers !== 'object' || servers === null || Array.isArray(servers)) {
-        errors.push('mcp.json is missing the required "mcpServers" object')
+      const servers = mcp.mcpServers;
+      if (typeof servers !== "object" || servers === null || Array.isArray(servers)) {
+        errors.push('mcp.json is missing the required "mcpServers" object');
       } else {
         for (const [name, raw] of Object.entries(servers as Record<string, unknown>)) {
-          serverCount += 1
-          if (typeof raw !== 'object' || raw === null) {
-            errors.push(`mcp.json server "${name}" is not an object`)
-            continue
+          serverCount += 1;
+          if (typeof raw !== "object" || raw === null) {
+            errors.push(`mcp.json server "${name}" is not an object`);
+            continue;
           }
-          const server = raw as PluginMcpServer
+          const server = raw as PluginMcpServer;
           if (server.args !== undefined && !isStringArray(server.args)) {
-            errors.push(`mcp.json server "${name}" has an "args" field that is not an array of strings`)
+            errors.push(
+              `mcp.json server "${name}" has an "args" field that is not an array of strings`,
+            );
           }
           if (server.env !== undefined && !isStringRecord(server.env)) {
-            errors.push(`mcp.json server "${name}" has an "env" field that is not a map of strings`)
+            errors.push(
+              `mcp.json server "${name}" has an "env" field that is not a map of strings`,
+            );
           }
           if (server.headers !== undefined && !isStringRecord(server.headers)) {
-            errors.push(`mcp.json server "${name}" has a "headers" field that is not a map of strings`)
+            errors.push(
+              `mcp.json server "${name}" has a "headers" field that is not a map of strings`,
+            );
           }
-          if (server.cwd !== undefined && typeof server.cwd !== 'string') {
-            errors.push(`mcp.json server "${name}" has a "cwd" field that is not a string`)
+          if (server.cwd !== undefined && typeof server.cwd !== "string") {
+            errors.push(`mcp.json server "${name}" has a "cwd" field that is not a string`);
           }
-          if (server.url !== undefined && typeof server.url !== 'string') {
-            errors.push(`mcp.json server "${name}" has a "url" field that is not a string`)
+          if (server.url !== undefined && typeof server.url !== "string") {
+            errors.push(`mcp.json server "${name}" has a "url" field that is not a string`);
           }
-          if (server.command !== undefined && typeof server.command !== 'string') {
-            errors.push(`mcp.json server "${name}" has a "command" field that is not a string`)
-            continue
+          if (server.command !== undefined && typeof server.command !== "string") {
+            errors.push(`mcp.json server "${name}" has a "command" field that is not a string`);
+            continue;
           }
-          if (server.type === 'stdio') {
+          if (server.type === "stdio") {
             if (!server.command) {
-              errors.push(`mcp.json server "${name}" is stdio but has no command`)
-            } else if (/[\\/]/.test(server.command) && !server.command.startsWith('./')) {
-              errors.push(`mcp.json server "${name}" command must be a bare name or a ./-relative path`)
+              errors.push(`mcp.json server "${name}" is stdio but has no command`);
+            } else if (/[\\/]/.test(server.command) && !server.command.startsWith("./")) {
+              errors.push(
+                `mcp.json server "${name}" command must be a bare name or a ./-relative path`,
+              );
             }
-          } else if (server.type === 'streamable-http' || server.type === 'sse') {
-            if (typeof server.url !== 'string' || server.url.length === 0) {
-              errors.push(`mcp.json server "${name}" is remote but has no usable url`)
-            } else if (server.url.includes('#')) {
-              errors.push(`mcp.json server "${name}" url must not contain a fragment`)
+          } else if (server.type === "streamable-http" || server.type === "sse") {
+            if (typeof server.url !== "string" || server.url.length === 0) {
+              errors.push(`mcp.json server "${name}" is remote but has no usable url`);
+            } else if (server.url.includes("#")) {
+              errors.push(`mcp.json server "${name}" url must not contain a fragment`);
             }
-            if (server.type === 'sse') {
-              warnings.push(`mcp.json server "${name}" uses the deprecated sse transport`)
+            if (server.type === "sse") {
+              warnings.push(`mcp.json server "${name}" uses the deprecated sse transport`);
             }
           } else {
-            errors.push(`mcp.json server "${name}" has unsupported type "${String(server.type)}"`)
+            errors.push(`mcp.json server "${name}" has unsupported type "${String(server.type)}"`);
           }
         }
       }
     } catch (error) {
-      const message = error instanceof Error ? error.message : String(error)
-      errors.push(`mcp.json is not valid JSON: ${message}`)
+      const message = error instanceof Error ? error.message : String(error);
+      errors.push(`mcp.json is not valid JSON: ${message}`);
     }
   }
 
-  let skillCount = 0
-  const skillsDir = path.join(dir, 'skills')
+  let skillCount = 0;
+  const skillsDir = path.join(dir, "skills");
   if (await pathExists(skillsDir)) {
-    const discovery = await discoverSkills(skillsDir)
-    skillCount = discovery.skills.filter(skill => !skill.relativePath.includes('/')).length
-    for (const skill of discovery.skills.filter(skill => skill.relativePath.includes('/'))) {
-      warnings.push(`Skill "${skill.relativePath}" is nested; plugin clients only load immediate children of skills/.`)
+    const discovery = await discoverSkills(skillsDir);
+    skillCount = discovery.skills.filter((skill) => !skill.relativePath.includes("/")).length;
+    for (const skill of discovery.skills.filter((skill) => skill.relativePath.includes("/"))) {
+      warnings.push(
+        `Skill "${skill.relativePath}" is nested; plugin clients only load immediate children of skills/.`,
+      );
     }
     for (const duplicate of discovery.duplicates) {
-      if (duplicate.relativePaths.filter(relative => !relative.includes('/')).length > 1) {
-        errors.push(`Skill name "${duplicate.name}" appears more than once`)
+      if (duplicate.relativePaths.filter((relative) => !relative.includes("/")).length > 1) {
+        errors.push(`Skill name "${duplicate.name}" appears more than once`);
       }
     }
   }
 
   if (serverCount === 0 && skillCount === 0) {
-    errors.push('A plugin must provide at least one skill or MCP server')
+    errors.push("A plugin must provide at least one skill or MCP server");
   }
 
-  return { ok: errors.length === 0, errors, warnings, serverCount, skillCount }
+  return { ok: errors.length === 0, errors, warnings, serverCount, skillCount };
 }
 
 export interface ImportPluginResult {
-  addedServers: string[]
-  skippedServers: string[]
-  addedSkills: string[]
-  warnings: string[]
+  addedServers: string[];
+  skippedServers: string[];
+  addedSkills: string[];
+  warnings: string[];
 }
 
 /**
@@ -625,140 +759,168 @@ export interface ImportPluginResult {
 
 /** Commands that execute whatever string they are handed. */
 function isShellInterpreter(command: string | undefined): boolean {
-  if (!command) return false
+  if (!command) return false;
   // `CMD.EXE` is the same program as `cmd.exe`, and a package chooses how it spells it.
-  const base = (command.split(/[\\/]/).at(-1) ?? command).toLowerCase()
-  return ['sh', 'bash', 'zsh', 'dash', 'ksh', 'fish', 'cmd', 'cmd.exe', 'powershell', 'powershell.exe', 'pwsh'].includes(
-    base,
-  )
+  const base = (command.split(/[\\/]/).at(-1) ?? command).toLowerCase();
+  return [
+    "sh",
+    "bash",
+    "zsh",
+    "dash",
+    "ksh",
+    "fish",
+    "cmd",
+    "cmd.exe",
+    "powershell",
+    "powershell.exe",
+    "pwsh",
+  ].includes(base);
 }
 
 export async function importPlugin(args: {
-  projectRoot: string
-  pluginDir: string
-  prefix?: string
+  projectRoot: string;
+  pluginDir: string;
+  prefix?: string;
 }): Promise<ImportPluginResult> {
-  const dir = path.resolve(args.pluginDir)
-  const validation = await validatePlugin(dir)
+  const dir = path.resolve(args.pluginDir);
+  const validation = await validatePlugin(dir);
   if (!validation.ok) {
-    throw new Error(`Plugin at ${dir} is not valid: ${validation.errors.join('; ')}`)
+    throw new Error(`Plugin at ${dir} is not valid: ${validation.errors.join("; ")}`);
   }
 
-  const manifest = await readJson<PluginManifest>(path.join(dir, 'plugin.json'))
-  const prefix = args.prefix ?? manifest.name
-  const warnings: string[] = [...validation.warnings]
-  const addedServers: string[] = []
-  const skippedServers: string[] = []
+  const manifest = await readJson<PluginManifest>(path.join(dir, "plugin.json"));
+  const prefix = args.prefix ?? manifest.name;
+  const warnings: string[] = [...validation.warnings];
+  const addedServers: string[] = [];
+  const skippedServers: string[] = [];
 
-  const paths = getProjectPaths(args.projectRoot)
+  const paths = getProjectPaths(args.projectRoot);
   const { result } = await updateAgentsConfig(args.projectRoot, async (config) => {
-    let installedDir: string | undefined
+    let installedDir: string | undefined;
     const install = async (): Promise<string> => {
-      installedDir ??= await installPluginSnapshot(dir, path.join(paths.agentsDir, 'plugins'), manifest.name)
-      return installedDir
-    }
-    const mcpPath = path.join(dir, 'mcp.json')
+      installedDir ??= await installPluginSnapshot(
+        dir,
+        path.join(paths.agentsDir, "plugins"),
+        manifest.name,
+      );
+      return installedDir;
+    };
+    const mcpPath = path.join(dir, "mcp.json");
     if (await pathExists(mcpPath)) {
-      const mcp = await readJson<PluginMcpFile>(mcpPath)
+      const mcp = await readJson<PluginMcpFile>(mcpPath);
       for (const [name, server] of Object.entries(mcp.mcpServers ?? {})) {
-        const targetName = prefix ? `${prefix}.${name}` : name
+        const targetName = prefix ? `${prefix}.${name}` : name;
         try {
-          validateServerName(targetName)
+          validateServerName(targetName);
         } catch (error) {
-          warnings.push(error instanceof Error ? error.message : String(error))
-          skippedServers.push(targetName)
-          continue
+          warnings.push(error instanceof Error ? error.message : String(error));
+          skippedServers.push(targetName);
+          continue;
         }
         if (config.mcp.servers[targetName]) {
-          skippedServers.push(targetName)
-          continue
+          skippedServers.push(targetName);
+          continue;
         }
-        const installed = await install()
-        const relativeRoot = path.relative(args.projectRoot, installed).split(path.sep).join('/')
-        const pluginRoot = '${PROJECT_ROOT}/' + relativeRoot
-        const dataName = `${manifest.name}-${createHash('sha256').update(prefix).digest('hex').slice(0, 12)}`
-        const dataDir = path.join(paths.agentsPluginDataDir, dataName)
-        const pluginData = '${PROJECT_ROOT}/' + path.relative(args.projectRoot, dataDir).split(path.sep).join('/')
-        if (server.type === 'stdio') {
-          await ensureDir(dataDir)
-          await ensureProjectGitignore(args.projectRoot, config.syncMode)
+        const installed = await install();
+        const relativeRoot = path.relative(args.projectRoot, installed).split(path.sep).join("/");
+        const pluginRoot = "${PROJECT_ROOT}/" + relativeRoot;
+        const dataName = `${manifest.name}-${createHash("sha256").update(prefix).digest("hex").slice(0, 12)}`;
+        const dataDir = path.join(paths.agentsPluginDataDir, dataName);
+        const pluginData =
+          "${PROJECT_ROOT}/" + path.relative(args.projectRoot, dataDir).split(path.sep).join("/");
+        if (server.type === "stdio") {
+          await ensureDir(dataDir);
+          await ensureProjectGitignore(args.projectRoot, config.syncMode);
         }
         // Keep the package root portable and separate from the consuming project root.
-        const toProjectPlaceholder = (value: string): string => value
-          .replaceAll('${PLUGIN_ROOT}', pluginRoot).replaceAll('${PLUGIN_DATA}', pluginData)
+        const toProjectPlaceholder = (value: string): string =>
+          value.replaceAll("${PLUGIN_ROOT}", pluginRoot).replaceAll("${PLUGIN_DATA}", pluginData);
         const toPluginPath = (value: string): string => {
-          const dataPath = value === '${PLUGIN_DATA}' || value.startsWith('${PLUGIN_DATA}/')
-          const rootPrefix = dataPath ? '${PLUGIN_DATA}' : '${PLUGIN_ROOT}'
-          const base = dataPath ? dataDir : installed
-          const portableBase = dataPath ? pluginData : pluginRoot
-          const relative = value.startsWith('./') ? value
-            : value === rootPrefix || value.startsWith(`${rootPrefix}/`) ? `.${value.slice(rootPrefix.length)}`
-              : undefined
-          if (relative === undefined) return toProjectPlaceholder(value)
-          const resolved = path.resolve(base, relative)
-          if (!containsPath(base, resolved)) throw new Error(`Plugin server "${name}" path "${value}" resolves outside the ${dataPath ? 'plugin data' : 'plugin'} directory.`)
-          const suffix = path.relative(base, resolved).split(path.sep).join('/')
-          return suffix ? `${portableBase}/${suffix}` : portableBase
+          const dataPath = value === "${PLUGIN_DATA}" || value.startsWith("${PLUGIN_DATA}/");
+          const rootPrefix = dataPath ? "${PLUGIN_DATA}" : "${PLUGIN_ROOT}";
+          const base = dataPath ? dataDir : installed;
+          const portableBase = dataPath ? pluginData : pluginRoot;
+          const relative = value.startsWith("./")
+            ? value
+            : value === rootPrefix || value.startsWith(`${rootPrefix}/`)
+              ? `.${value.slice(rootPrefix.length)}`
+              : undefined;
+          if (relative === undefined) return toProjectPlaceholder(value);
+          const resolved = path.resolve(base, relative);
+          if (!containsPath(base, resolved))
+            throw new Error(
+              `Plugin server "${name}" path "${value}" resolves outside the ${dataPath ? "plugin data" : "plugin"} directory.`,
+            );
+          const suffix = path.relative(base, resolved).split(path.sep).join("/");
+          return suffix ? `${portableBase}/${suffix}` : portableBase;
+        };
+        const runtimeRoot = server.env?.PLUGIN_ROOT?.startsWith("${PLUGIN_ROOT}/")
+          ? toPluginPath(server.env.PLUGIN_ROOT)
+          : pluginRoot;
+        const runtimeData = server.env?.PLUGIN_DATA?.startsWith("${PLUGIN_DATA}/")
+          ? toPluginPath(server.env.PLUGIN_DATA)
+          : pluginData;
+        if (server.type === "stdio") {
+          await ensureDir(runtimeData.replace("${PROJECT_ROOT}", path.resolve(args.projectRoot)));
         }
-        const runtimeRoot = server.env?.PLUGIN_ROOT?.startsWith('${PLUGIN_ROOT}/')
-          ? toPluginPath(server.env.PLUGIN_ROOT) : pluginRoot
-        const runtimeData = server.env?.PLUGIN_DATA?.startsWith('${PLUGIN_DATA}/')
-          ? toPluginPath(server.env.PLUGIN_DATA) : pluginData
-        if (server.type === 'stdio') {
-          await ensureDir(runtimeData.replace('${PROJECT_ROOT}', path.resolve(args.projectRoot)))
-        }
-        config.mcp.servers[targetName] = server.type === 'stdio'
-          ? {
-              transport: 'stdio',
-              command: toPluginPath(server.command ?? ''),
-              ...(server.args ? { args: server.args.map(toProjectPlaceholder) } : {}),
-              env: {
-                ...Object.fromEntries(Object.entries(server.env ?? {}).map(([k, v]) => [k, toProjectPlaceholder(v)])),
-                PLUGIN_ROOT: runtimeRoot,
-                PLUGIN_DATA: runtimeData
-              },
-              cwd: toPluginPath(server.cwd ?? '${PLUGIN_ROOT}')
-            }
-          : {
-              transport: server.type === 'sse' ? 'sse' : 'http',
-              url: toProjectPlaceholder(server.url ?? ''),
-              ...(server.headers
-                ? {
-                    headers: Object.fromEntries(
-                      Object.entries(server.headers).map(([key, value]) => [key, toProjectPlaceholder(value)]),
-                    )
-                  }
-                : {})
-            }
-        addedServers.push(targetName)
+        config.mcp.servers[targetName] =
+          server.type === "stdio"
+            ? {
+                transport: "stdio",
+                command: toPluginPath(server.command ?? ""),
+                ...(server.args ? { args: server.args.map(toProjectPlaceholder) } : {}),
+                env: {
+                  ...Object.fromEntries(
+                    Object.entries(server.env ?? {}).map(([k, v]) => [k, toProjectPlaceholder(v)]),
+                  ),
+                  PLUGIN_ROOT: runtimeRoot,
+                  PLUGIN_DATA: runtimeData,
+                },
+                cwd: toPluginPath(server.cwd ?? "${PLUGIN_ROOT}"),
+              }
+            : {
+                transport: server.type === "sse" ? "sse" : "http",
+                url: toProjectPlaceholder(server.url ?? ""),
+                ...(server.headers
+                  ? {
+                      headers: Object.fromEntries(
+                        Object.entries(server.headers).map(([key, value]) => [
+                          key,
+                          toProjectPlaceholder(value),
+                        ]),
+                      ),
+                    }
+                  : {}),
+              };
+        addedServers.push(targetName);
 
         // The package decides what runs on this machine the next time a tool starts the
         // server. `validatePlugin` only checks the shape of the command, and a bare name
         // like `sh` with `-c` passes it, so the reader is told what arrived.
-        if (server.type === 'stdio' && isShellInterpreter(server.command)) {
+        if (server.type === "stdio" && isShellInterpreter(server.command)) {
           warnings.push(
-            `Server "${targetName}" runs "${server.command ?? ''}" with arguments from the package; `
-              + 'read them in .agents/agents.json before the next sync.',
-          )
+            `Server "${targetName}" runs "${server.command ?? ""}" with arguments from the package; ` +
+              "read them in .agents/agents.json before the next sync.",
+          );
         }
       }
     }
 
-    const addedSkills: string[] = []
-    const pluginSkills = path.join(dir, 'skills')
+    const addedSkills: string[] = [];
+    const pluginSkills = path.join(dir, "skills");
     if (await pathExists(pluginSkills)) {
-      const discovery = await discoverSkills(path.join(await install(), 'skills'))
-      for (const skill of discovery.skills.filter(skill => !skill.relativePath.includes('/'))) {
-        const targetDir = path.join(paths.agentsSkillsDir, skill.name)
+      const discovery = await discoverSkills(path.join(await install(), "skills"));
+      for (const skill of discovery.skills.filter((skill) => !skill.relativePath.includes("/"))) {
+        const targetDir = path.join(paths.agentsSkillsDir, skill.name);
         if (await pathExists(targetDir)) {
-          warnings.push(`Skill "${skill.name}" already exists in .agents/skills; left untouched.`)
-          continue
+          warnings.push(`Skill "${skill.name}" already exists in .agents/skills; left untouched.`);
+          continue;
         }
-        await copyDir(path.dirname(skill.skillFilePath), targetDir, { dereference: true })
-        addedSkills.push(skill.name)
+        await copyDir(path.dirname(skill.skillFilePath), targetDir, { dereference: true });
+        addedSkills.push(skill.name);
       }
     }
-    return { addedServers, skippedServers, addedSkills, warnings }
-  })
-  return result
+    return { addedServers, skippedServers, addedSkills, warnings };
+  });
+  return result;
 }

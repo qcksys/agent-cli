@@ -1,5 +1,5 @@
-import { renderAntigravityMcp } from '../core/renderers.js'
-import type { ResolvedMcpServer } from '../types.js'
+import { renderAntigravityMcp } from "../core/renderers.js";
+import type { ResolvedMcpServer } from "../types.js";
 
 /**
  * Build the payload required by the Antigravity MCP integration from resolved server data.
@@ -10,14 +10,14 @@ import type { ResolvedMcpServer } from '../types.js'
  *   - `warnings`: an array of warning messages produced during rendering
  */
 export function buildAntigravityPayload(servers: ResolvedMcpServer[]): {
-  payload: { mcpServers: Record<string, unknown> }
-  warnings: string[]
+  payload: { mcpServers: Record<string, unknown> };
+  warnings: string[];
 } {
-  const rendered = renderAntigravityMcp(servers)
+  const rendered = renderAntigravityMcp(servers);
   return {
     payload: {
-      mcpServers: rendered.mcpServers
+      mcpServers: rendered.mcpServers,
     },
-    warnings: rendered.warnings
-  }
+    warnings: rendered.warnings,
+  };
 }

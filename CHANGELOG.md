@@ -7,6 +7,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- The npm package is one bundled, minified file with no runtime dependencies. An install
+  goes from 4.2 MB in 612 files to 0.5 MB in 10 files, and the download from about 420 KB
+  plus 11 dependency packages to one 150 KB package.
+- Commands start faster: on Windows, `--version` takes about 105 ms instead of 195 ms,
+  `status --fast` 130 ms instead of 220 ms, and `sync --check` 170 ms instead of 355 ms.
+  The bundle loads as one module, the bin script turns on Node's compile cache, and
+  checking whether a CLI is installed looks through PATH in the process instead of
+  starting `where` or `which` (each cost 100–130 ms on Windows).
+- Development moved to Vite+: `vp pack` builds, `vp test` runs Vitest, `vp lint` runs
+  Oxlint with type checking (tests included), and `vp fmt` formats. ESLint and the
+  separate Vitest config are gone. See CONTRIBUTING.md.
+- Codex trust recognises a project section Codex wrote itself, such as
+  `[projects.'c:\users\me\repo']` on Windows (single quotes, lowercased). `status` reported
+  such a project as untrusted and `sync` added a second section for it; the existing
+  section is now read and updated in place. Codex matches Windows project paths without
+  regard to case, and so does this check now.
+- TOML is parsed with `smol-toml` instead of the unmaintained `@iarna/toml`, which also
+  called `eval` at load time.
 - Codex and Grok Build configs no longer get an `env` table for HTTP or SSE servers. Codex
   refused to start with "env is not supported for streamable_http", and the env values,
   which are often secrets, were copied into the generated file. Stdio servers keep their env.

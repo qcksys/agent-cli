@@ -1,19 +1,19 @@
-import path from 'node:path'
-import { readFile } from 'node:fs/promises'
-import { getProjectPaths } from '../core/paths.js'
-import { discoverSkills } from '../core/skillsDiscovery.js'
-import { sanitizeTerminalOutput } from '../core/cursorCli.js'
-import * as ui from '../core/ui.js'
+import path from "node:path";
+import { readFile } from "node:fs/promises";
+import { getProjectPaths } from "../core/paths.js";
+import { discoverSkills } from "../core/skillsDiscovery.js";
+import { sanitizeTerminalOutput } from "../core/cursorCli.js";
+import * as ui from "../core/ui.js";
 
 export interface SkillsListOptions {
-  projectRoot: string
-  json: boolean
+  projectRoot: string;
+  json: boolean;
 }
 
 export interface SkillListItem {
-  name: string
-  path: string
-  description: string
+  name: string;
+  path: string;
+  description: string;
 }
 
 /**
@@ -22,22 +22,25 @@ export interface SkillListItem {
  * @param options - Options controlling skill listing output (projectRoot, json)
  */
 export async function runSkillsList(options: SkillsListOptions): Promise<void> {
-  ui.setContext({ json: options.json })
-  const paths = getProjectPaths(options.projectRoot)
-  const discovery = await discoverSkills(paths.agentsSkillsDir)
+  ui.setContext({ json: options.json });
+  const paths = getProjectPaths(options.projectRoot);
+  const discovery = await discoverSkills(paths.agentsSkillsDir);
 
-  const items: SkillListItem[] = []
+  const items: SkillListItem[] = [];
   for (const skill of discovery.skills) {
-    let description = ''
+    let description = "";
     try {
-      const content = await readFile(skill.skillFilePath, 'utf8')
-      const match = content.match(/^---\s*\n([\s\S]*?)\n---\s*\n?/u)
+      const content = await readFile(skill.skillFilePath, "utf8");
+      const match = content.match(/^---\s*\n([\s\S]*?)\n---\s*\n?/u);
       if (match) {
-        for (const line of match[1].split('\n')) {
-          const trimmed = line.trim()
-          if (trimmed.startsWith('description:')) {
-            description = trimmed.slice('description:'.length).trim().replace(/^["']|["']$/g, '')
-            break
+        for (const line of match[1].split("\n")) {
+          const trimmed = line.trim();
+          if (trimmed.startsWith("description:")) {
+            description = trimmed
+              .slice("description:".length)
+              .trim()
+              .replace(/^["']|["']$/g, "");
+            break;
           }
         }
       }
@@ -48,8 +51,8 @@ export async function runSkillsList(options: SkillsListOptions): Promise<void> {
     items.push({
       name: skill.name,
       path: skill.relativePath,
-      description
-    })
+      description,
+    });
   }
 
   const payload = {
@@ -57,40 +60,41 @@ export async function runSkillsList(options: SkillsListOptions): Promise<void> {
     skillsDir: paths.agentsSkillsDir,
     count: items.length,
     skills: items,
-    duplicates: discovery.duplicates
-  }
+    duplicates: discovery.duplicates,
+  };
 
   if (options.json) {
-    ui.json(payload)
-    return
+    ui.json(payload);
+    return;
   }
 
-  ui.keyValue('Project', payload.projectRoot)
-  ui.keyValue('Skills dir', paths.agentsSkillsDir)
-  ui.keyValue('Skills', String(payload.count))
+  ui.keyValue("Project", payload.projectRoot);
+  ui.keyValue("Skills dir", paths.agentsSkillsDir);
+  ui.keyValue("Skills", String(payload.count));
 
   if (payload.count === 0) {
-    ui.blank()
-    ui.dim('No skills configured in .agents/skills.')
-    return
+    ui.blank();
+    ui.dim("No skills configured in .agents/skills.");
+    return;
   }
 
-  ui.blank()
+  ui.blank();
   for (const item of payload.skills) {
-    const symbol = ui.color.green(ui.symbols.success)
-    const sanitizedName = sanitizeTerminalOutput(item.name)
-    const sanitizedPath = sanitizeTerminalOutput(item.path)
-    const pathSuffix = sanitizedPath !== sanitizedName ? ` ${ui.color.dim(`(${sanitizedPath})`)}` : ''
-    ui.writeln(`  ${symbol} ${ui.color.bold(sanitizedName)}${pathSuffix}`)
+    const symbol = ui.color.green(ui.symbols.success);
+    const sanitizedName = sanitizeTerminalOutput(item.name);
+    const sanitizedPath = sanitizeTerminalOutput(item.path);
+    const pathSuffix =
+      sanitizedPath !== sanitizedName ? ` ${ui.color.dim(`(${sanitizedPath})`)}` : "";
+    ui.writeln(`  ${symbol} ${ui.color.bold(sanitizedName)}${pathSuffix}`);
     if (item.description) {
-      ui.writeln(`      ${ui.color.dim(sanitizeTerminalOutput(item.description))}`)
+      ui.writeln(`      ${ui.color.dim(sanitizeTerminalOutput(item.description))}`);
     }
   }
 
   if (discovery.duplicates.length > 0) {
-    ui.blank()
+    ui.blank();
     for (const dup of discovery.duplicates) {
-      ui.warning(`Duplicate skill name "${dup.name}" found in: ${dup.relativePaths.join(', ')}`)
+      ui.warning(`Duplicate skill name "${dup.name}" found in: ${dup.relativePaths.join(", ")}`);
     }
   }
 }
