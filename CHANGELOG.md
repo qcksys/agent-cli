@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+- No changes yet.
+
+## [0.10.0] - 2026-12-08
+
 - The npm package is one bundled, minified file with no runtime dependencies. An install
   goes from 4.2 MB in 612 files to 0.5 MB in 10 files, and the download from about 420 KB
   plus 11 dependency packages to one 150 KB package.
