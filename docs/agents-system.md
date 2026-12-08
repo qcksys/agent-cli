@@ -4,11 +4,11 @@ Technical blueprint for advanced users.
 
 ## Problem
 
-| Issue | Impact |
-|:------|:-------|
+| Issue                         | Impact                                   |
+| :---------------------------- | :--------------------------------------- |
 | Different instruction formats | `.cursorrules`, `CLAUDE.md`, `AGENTS.md` |
-| Different MCP configs | TOML, JSON, different schemas |
-| Different skill packaging | Incompatible formats |
+| Different MCP configs         | TOML, JSON, different schemas            |
+| Different skill packaging     | Incompatible formats                     |
 
 **Result:** Setup cost ↑, drift across teams ↑
 
@@ -16,13 +16,13 @@ Technical blueprint for advanced users.
 
 `agents` provides **one source of truth**:
 
-| Component | Purpose |
-|:----------|:--------|
-| `AGENTS.md` | Instructions (all tools) |
-| `CLAUDE.md` | Generated Claude Code wrapper that imports `AGENTS.md` |
-| `.agents/agents.json` | MCP servers (shared) |
-| `.agents/local.json` | Secrets (gitignored) |
-| `.agents/skills/` | Reusable workflows |
+| Component             | Purpose                                                |
+| :-------------------- | :----------------------------------------------------- |
+| `AGENTS.md`           | Instructions (all tools)                               |
+| `CLAUDE.md`           | Generated Claude Code wrapper that imports `AGENTS.md` |
+| `.agents/agents.json` | MCP servers (shared)                                   |
+| `.agents/local.json`  | Secrets (gitignored)                                   |
+| `.agents/skills/`     | Reusable workflows                                     |
 
 ## Core Principles
 
@@ -52,41 +52,41 @@ project/
 
 ## Command Flow
 
-| Command | What It Does |
-|:--------|:-------------|
-| `agents start` | Interactive setup + trust/approval confirmations |
-| `agents status` | Check connection status |
-| `agents doctor` | Validate configs |
-| `agents sync` | Generate tool-specific configs |
-| `agents watch` | Auto-sync on changes |
-| `agents mcp add <url>` | Add MCP server |
-| `agents mcp test --runtime` | Live connectivity check |
-| `agents mcp budget` | Measure the context cost of each server |
-| `agents profile use <name>` | Switch to a named subset of servers |
-| `agents plugin export` | Package `.agents` as an Agent Plugins bundle |
+| Command                     | What It Does                                     |
+| :-------------------------- | :----------------------------------------------- |
+| `agents start`              | Interactive setup + trust/approval confirmations |
+| `agents status`             | Check connection status                          |
+| `agents doctor`             | Validate configs                                 |
+| `agents sync`               | Generate tool-specific configs                   |
+| `agents watch`              | Auto-sync on changes                             |
+| `agents mcp add <url>`      | Add MCP server                                   |
+| `agents mcp test --runtime` | Live connectivity check                          |
+| `agents mcp budget`         | Measure the context cost of each server          |
+| `agents profile use <name>` | Switch to a named subset of servers              |
+| `agents plugin export`      | Package `.agents` as an Agent Plugins bundle     |
 
 ## Integration Mapping
 
-| Tool | Generated Config |
-|:-----|:-----------------|
-| **Codex** | `.codex/config.toml`, managed block only |
-| **Claude Code** | `.mcp.json` (project scope) + root `CLAUDE.md` wrapper; `claude mcp add -s local` or `-s user` when `claudeScope` is `local` or `user` |
-| **Claude Desktop** | Global `claude_desktop_config.json`, local stdio MCP only, preserving other entries |
-| **Gemini** | `.gemini/settings.json` |
-| **Cursor** | `.cursor/mcp.json` + CLI enable |
-| **Copilot VS Code** | `.vscode/mcp.json` |
-| **Copilot CLI** | `.mcp.json`, or `.github/mcp.json` when `copilotCliPath` says so |
-| **Antigravity** | `.agents/mcp_config.json` workspace MCP |
-| **Devin Desktop (Windsurf)** | Global `~/.codeium/windsurf/mcp_config.json`, preserving unmanaged entries |
-| **OpenCode** | `opencode.json` (`mcp`) |
-| **Junie** | `.junie/mcp/mcp.json` |
-| **Grok Build** | `.grok/config.toml`, managed block only |
-| **Amp** | `.amp/settings.json` (`amp.mcpServers`) |
-| **Factory Droid** | `.factory/mcp.json` (`mcpServers`) |
-| **Kilo** | `.kilo/kilo.jsonc` (`mcp`), comments preserved |
-| **Devin CLI** | `.devin/mcp_config.json` (`mcpServers`) |
-| **Zed** | `.zed/settings.json` (`context_servers`), comments preserved |
-| **Goose** | `~/.config/goose/config.yaml` (`extensions`), secrets as `env_keys` |
+| Tool                         | Generated Config                                                                                                                       |
+| :--------------------------- | :------------------------------------------------------------------------------------------------------------------------------------- |
+| **Codex**                    | `.codex/config.toml`, managed block only                                                                                               |
+| **Claude Code**              | `.mcp.json` (project scope) + root `CLAUDE.md` wrapper; `claude mcp add -s local` or `-s user` when `claudeScope` is `local` or `user` |
+| **Claude Desktop**           | Global `claude_desktop_config.json`, local stdio MCP only, preserving other entries                                                    |
+| **Gemini**                   | `.gemini/settings.json`                                                                                                                |
+| **Cursor**                   | `.cursor/mcp.json` + CLI enable                                                                                                        |
+| **Copilot VS Code**          | `.vscode/mcp.json`                                                                                                                     |
+| **Copilot CLI**              | `.mcp.json`, or `.github/mcp.json` when `copilotCliPath` says so                                                                       |
+| **Antigravity**              | `.agents/mcp_config.json` workspace MCP                                                                                                |
+| **Devin Desktop (Windsurf)** | Global `~/.codeium/windsurf/mcp_config.json`, preserving unmanaged entries                                                             |
+| **OpenCode**                 | `opencode.json` (`mcp`)                                                                                                                |
+| **Junie**                    | `.junie/mcp/mcp.json`                                                                                                                  |
+| **Grok Build**               | `.grok/config.toml`, managed block only                                                                                                |
+| **Amp**                      | `.amp/settings.json` (`amp.mcpServers`)                                                                                                |
+| **Factory Droid**            | `.factory/mcp.json` (`mcpServers`)                                                                                                     |
+| **Kilo**                     | `.kilo/kilo.jsonc` (`mcp`), comments preserved                                                                                         |
+| **Devin CLI**                | `.devin/mcp_config.json` (`mcpServers`)                                                                                                |
+| **Zed**                      | `.zed/settings.json` (`context_servers`), comments preserved                                                                           |
+| **Goose**                    | `~/.config/goose/config.yaml` (`extensions`), secrets as `env_keys`                                                                    |
 
 ### Files shared with the tool's own settings
 
@@ -103,11 +103,11 @@ and `agents sync` reports that per-tool `targets` cannot isolate servers inside 
 
 `integrations.options.claudeScope` accepts:
 
-| Value | Storage | Availability |
-| --- | --- | --- |
-| `project` | Repository `.mcp.json` | Everyone using that repository |
-| `local` | Project entry in `~/.claude.json`, through the Claude CLI | You, in that project |
-| `user` | User entry in `~/.claude.json`, through the Claude CLI | You, in every project |
+| Value     | Storage                                                   | Availability                   |
+| --------- | --------------------------------------------------------- | ------------------------------ |
+| `project` | Repository `.mcp.json`                                    | Everyone using that repository |
+| `local`   | Project entry in `~/.claude.json`, through the Claude CLI | You, in that project           |
+| `user`    | User entry in `~/.claude.json`, through the Claude CLI    | You, in every project          |
 
 `global` is accepted as an alias for `user`. New home-directory installs, including
 `agents init -g` and `agents start -g`, default to `user`; normal repositories default
@@ -205,24 +205,24 @@ Claude gives local scope precedence over project and user scope. See
 
 ## Skills Sync
 
-| Tool | Location |
-|:-----|:---------|
-| **Source** | `.agents/skills/**/SKILL.md` |
-| **Codex** | Reads `.agents/skills/` directly |
-| **Claude Code** | Symlink to `.claude/skills/` |
-| **Cursor** | Symlink to `.cursor/skills/` |
-| **Gemini** | Symlink to `.gemini/skills/` when Antigravity is disabled |
-| **Antigravity** | Physical flat copy at `.gemini/skills`; nested source skills remain in `.agents/skills/` |
-| **Windsurf** | Symlink to `.windsurf/skills/` |
-| **Copilot CLI** | Reads `.agents/skills/` directly |
-| **OpenCode** | Reads `.agents/skills/` directly |
-| **Junie** | Symlink to `.junie/skills/` |
-| **Kilo** | Symlink to `.kilo/skills/` |
-| **Grok Build** | Reads `.agents/skills/` directly, once the folder is trusted |
-| **Factory Droid** | Reads `.agents/skills/` directly |
-| **Devin CLI** | Reads `.agents/skills/` directly |
-| **Zed** | Reads `.agents/skills/` directly |
-| **Goose** | Reads `.agents/skills/` directly |
+| Tool              | Location                                                                                 |
+| :---------------- | :--------------------------------------------------------------------------------------- |
+| **Source**        | `.agents/skills/**/SKILL.md`                                                             |
+| **Codex**         | Reads `.agents/skills/` directly                                                         |
+| **Claude Code**   | Symlink to `.claude/skills/`                                                             |
+| **Cursor**        | Symlink to `.cursor/skills/`                                                             |
+| **Gemini**        | Symlink to `.gemini/skills/` when Antigravity is disabled                                |
+| **Antigravity**   | Physical flat copy at `.gemini/skills`; nested source skills remain in `.agents/skills/` |
+| **Windsurf**      | Symlink to `.windsurf/skills/`                                                           |
+| **Copilot CLI**   | Reads `.agents/skills/` directly                                                         |
+| **OpenCode**      | Reads `.agents/skills/` directly                                                         |
+| **Junie**         | Symlink to `.junie/skills/`                                                              |
+| **Kilo**          | Symlink to `.kilo/skills/`                                                               |
+| **Grok Build**    | Reads `.agents/skills/` directly, once the folder is trusted                             |
+| **Factory Droid** | Reads `.agents/skills/` directly                                                         |
+| **Devin CLI**     | Reads `.agents/skills/` directly                                                         |
+| **Zed**           | Reads `.agents/skills/` directly                                                         |
+| **Goose**         | Reads `.agents/skills/` directly                                                         |
 
 **Nested skills.** A grouping directory (`.agents/skills/group-a/deploy-flow/`) is discovered
 by this CLI and by most tools, but Zed only loads skills that sit directly under the skills
@@ -239,21 +239,22 @@ to match the skill's directory name, which Goose and Kilo need to load a skill a
 
 ## Reset Options
 
-| Command | Effect |
-|:--------|:-------|
-| `agents reset` | Remove managed generated files and bridges, keep `.agents/` |
-| `agents reset --local-only` | Remove managed tool files and bridges only |
-| `agents reset --hard` | Remove all agents-managed setup (`.agents/`, `AGENTS.md`, managed `CLAUDE.md`, gitignore entries) |
+| Command                     | Effect                                                                                            |
+| :-------------------------- | :------------------------------------------------------------------------------------------------ |
+| `agents reset`              | Remove managed generated files and bridges, keep `.agents/`                                       |
+| `agents reset --local-only` | Remove managed tool files and bridges only                                                        |
+| `agents reset --hard`       | Remove all agents-managed setup (`.agents/`, `AGENTS.md`, managed `CLAUDE.md`, gitignore entries) |
 
 ## Security Model
 
-| Type | Storage |
-|:-----|:--------|
-| **Shared config** | `.agents/agents.json` (committed) |
-| **Secrets** | `.agents/local.json` (gitignored) |
-| **Validation** | Fail-fast on invalid env/header keys |
+| Type              | Storage                              |
+| :---------------- | :----------------------------------- |
+| **Shared config** | `.agents/agents.json` (committed)    |
+| **Secrets**       | `.agents/local.json` (gitignored)    |
+| **Validation**    | Fail-fast on invalid env/header keys |
 
 **Rules:**
+
 - ❌ No secrets in git
 - ✅ Secrets in `.agents/local.json`
 - ✅ `.agents/local.json` is written with owner-only permissions on supported filesystems
@@ -325,9 +326,9 @@ capabilities in `_meta`, and over HTTP in the `MCP-Protocol-Version` and `Mcp-Me
 headers. Servers built against `2025-11-25` and earlier still expect the handshake, so the
 probe follows the detection the specification defines for a client that supports both:
 
-| Transport | First attempt | Falls back when |
-|:--|:--|:--|
-| stdio | `server/discover` | the answer is an error that is not a reserved MCP code, or nothing arrives |
+| Transport       | First attempt                        | Falls back when                                                                |
+| :-------------- | :----------------------------------- | :----------------------------------------------------------------------------- |
+| stdio           | `server/discover`                    | the answer is an error that is not a reserved MCP code, or nothing arrives     |
 | Streamable HTTP | `tools/list` with the modern headers | the status is `400`, `404` or `405` and the body is not a recognized MCP error |
 
 A reserved code identifies a modern server: `UnsupportedProtocolVersionError` (`-32022`),
@@ -373,6 +374,7 @@ after a clone without changing them during `sync --check`.
 ## MCP Server Format
 
 **stdio transport:**
+
 ```json
 {
   "transport": "stdio",
@@ -382,6 +384,7 @@ after a clone without changing them during `sync --check`.
 ```
 
 **http/sse transport:**
+
 ```json
 {
   "transport": "http",
@@ -390,6 +393,7 @@ after a clone without changing them during `sync --check`.
 ```
 
 **With secrets:**
+
 ```json
 {
   "transport": "http",
@@ -403,11 +407,13 @@ after a clone without changing them during `sync --check`.
 ## Git Strategy
 
 **Committed:**
+
 - ✅ `.agents/agents.json`
 - ✅ `.agents/skills/`
 - ✅ `AGENTS.md`
 
 **Gitignored:**
+
 - ❌ `CLAUDE.md` (source-only mode)
 - ❌ `.agents/local.json`
 - ❌ `.agents/generated/`
@@ -420,6 +426,7 @@ after a clone without changing them during `sync --check`.
 `.kilo/kilo.jsonc` and `.github/mcp.json`. Those files hold the tool's own settings, or
 belong in review, so the sync merges its entries into them and leaves the rest, and the
 file's place in git is the team's decision.
+
 - ❌ legacy `.antigravity/` (if present from older versions)
 
 ---

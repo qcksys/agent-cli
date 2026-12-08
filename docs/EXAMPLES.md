@@ -19,6 +19,7 @@ agents sync
 ```
 
 **Daily workflow:**
+
 ```bash
 agents status        # Check sync status
 agents watch         # Auto-sync changes
@@ -29,6 +30,7 @@ agents watch         # Auto-sync changes
 ## Team Setup
 
 **Lead sets up:**
+
 ```bash
 agents start
 agents connect --llm codex,claude,gemini
@@ -45,6 +47,7 @@ git push
 ```
 
 **New member onboards:**
+
 ```bash
 git pull
 agents start  # Preserves team config and syncs local tool files
@@ -57,6 +60,7 @@ agents start  # Preserves team config and syncs local tool files
 ## Multiple Projects
 
 **Project A (Frontend):**
+
 ```bash
 cd ~/projects/frontend-app
 agents init
@@ -66,6 +70,7 @@ agents sync
 ```
 
 **Project B (Backend):**
+
 ```bash
 cd ~/projects/api-server
 agents init
@@ -81,6 +86,7 @@ Each project has its own `.agents/` config. No conflicts.
 ## Monorepo
 
 **Root (company-wide servers):**
+
 ```bash
 cd monorepo
 agents init
@@ -88,6 +94,7 @@ agents mcp add company-auth --url "https://auth.company.com/mcp"
 ```
 
 **Package (package-specific):**
+
 ```bash
 cd packages/frontend
 agents init
@@ -149,6 +156,7 @@ agents sync
 ```
 
 **Result:**
+
 - Claude Code: `claude-artifacts` + `context7` in `.mcp.json`
 - Claude Desktop: `desktop-files` only through local JSON; add remote `context7` in Claude custom connectors or wrap it with a stdio bridge
 - Cursor: `context7` only
@@ -181,6 +189,7 @@ agents sync
 ### Status in shell prompt
 
 Add to `.bashrc`:
+
 ```bash
 agents_prompt() {
   if [ -d ".agents" ]; then
@@ -210,6 +219,7 @@ agents sync
 ```
 
 **Result:**
+
 - Devin Desktop MCP is written to `~/.codeium/windsurf/mcp_config.json` (the data directory kept its name after the rename)
 - OpenCode MCP is written to project `opencode.json`
 - Skills are available from `.agents/skills` (Devin Desktop also gets `.windsurf/skills`)
@@ -225,6 +235,7 @@ agents sync
 ```
 
 **Result:**
+
 - Codex reads `.codex/config.toml`, Grok Build reads `.grok/config.toml`
 - Claude Code reads `.mcp.json`, which is committed for the whole team
 - Amp reads `.amp/settings.json` and finds skills in `.agents/skills` by itself
@@ -310,12 +321,12 @@ The `opencode` block holds settings that apply to OpenCode only:
 }
 ```
 
-| Option | OpenCode field | Old shape |
-| --- | --- | --- |
-| `disabled: true` | `disabled` | `enabled: false` |
+| Option                                                         | OpenCode field   | Old shape                           |
+| -------------------------------------------------------------- | ---------------- | ----------------------------------- |
+| `disabled: true`                                               | `disabled`       | `enabled: false`                    |
 | `timeout.startup`, `timeout.catalog`, `timeout.execution` (ms) | `timeout` object | `timeout`, when all three are equal |
-| `codemode`, `pool`, `protocol` | same names | none, switches to `mcp.servers` |
-| `oauth: false` | `oauth: false` | `oauth: false` |
+| `codemode`, `pool`, `protocol`                                 | same names       | none, switches to `mcp.servers`     |
+| `oauth: false`                                                 | `oauth: false`   | `oauth: false`                      |
 
 `opencode.disabled` keeps the server in OpenCode but off. The shared `enabled: false`
 removes the server from every tool instead.

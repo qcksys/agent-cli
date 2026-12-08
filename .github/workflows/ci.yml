@@ -15,10 +15,6 @@ concurrency:
 jobs:
   test:
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        node-version: [20, 22, 24]
     steps:
       - uses: actions/checkout@v4
         with:
@@ -28,22 +24,22 @@ jobs:
           # Full history so the whitespace check can diff against the base commit.
           fetch-depth: 0
 
-      - uses: actions/setup-node@v4
+      - uses: voidzero-dev/setup-vp@v1.22.0
         with:
-          node-version: ${{ matrix.node-version }}
-          cache: npm
+          node-version: "26"
+          run-install: false
 
       - name: Install dependencies
-        run: npm ci
+        run: vp env exec -- npm ci
 
-      - name: Lint
-        run: npm run lint
+      - name: Format, lint and type check
+        run: vp check
 
       - name: Build
-        run: npm run build
+        run: vp run build
 
       - name: Test
-        run: npm test
+        run: vp test run
 
       - name: Check for whitespace errors
         env:

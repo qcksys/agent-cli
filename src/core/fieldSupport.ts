@@ -1,4 +1,4 @@
-import type { IntegrationName, ResolvedMcpServer } from '../types.js'
+import type { IntegrationName, ResolvedMcpServer } from "../types.js";
 
 /**
  * Which integrations understand each optional MCP server field.
@@ -7,26 +7,40 @@ import type { IntegrationName, ResolvedMcpServer } from '../types.js'
  * tool's renderer, so the sync says so instead of leaving the user guessing.
  */
 const FIELD_SUPPORT: Record<string, IntegrationName[]> = {
-  timeout: ['droid', 'kilo', 'opencode', 'goose', 'codex', 'grok'],
-  connectTimeout: ['droid', 'codex', 'grok'],
-  tools: ['copilot_cli'],
-  disabledTools: ['droid'],
-  oauth: ['claude', 'droid', 'kilo', 'opencode'],
-  headersHelper: ['claude'],
-  bearerTokenEnvVar: ['codex', 'grok'],
-  envFile: ['cursor'],
-  cwd: ['codex', 'grok', 'gemini', 'copilot_vscode', 'cursor', 'antigravity', 'windsurf', 'opencode', 'kilo', 'junie', 'claude', 'copilot_cli', 'devin']
-}
+  timeout: ["droid", "kilo", "opencode", "goose", "codex", "grok"],
+  connectTimeout: ["droid", "codex", "grok"],
+  tools: ["copilot_cli"],
+  disabledTools: ["droid"],
+  oauth: ["claude", "droid", "kilo", "opencode"],
+  headersHelper: ["claude"],
+  bearerTokenEnvVar: ["codex", "grok"],
+  envFile: ["cursor"],
+  cwd: [
+    "codex",
+    "grok",
+    "gemini",
+    "copilot_vscode",
+    "cursor",
+    "antigravity",
+    "windsurf",
+    "opencode",
+    "kilo",
+    "junie",
+    "claude",
+    "copilot_cli",
+    "devin",
+  ],
+};
 
 /** Fields that only matter for remote servers, so stdio servers never trigger a warning. */
-const REMOTE_ONLY_FIELDS = new Set(['oauth', 'headersHelper', 'bearerTokenEnvVar'])
+const REMOTE_ONLY_FIELDS = new Set(["oauth", "headersHelper", "bearerTokenEnvVar"]);
 
 function isSet(server: ResolvedMcpServer, field: string): boolean {
-  const value = (server as unknown as Record<string, unknown>)[field]
-  if (value === undefined || value === null) return false
-  if (Array.isArray(value)) return value.length > 0
-  if (typeof value === 'object') return Object.keys(value).length > 0
-  return true
+  const value = (server as unknown as Record<string, unknown>)[field];
+  if (value === undefined || value === null) return false;
+  if (Array.isArray(value)) return value.length > 0;
+  if (typeof value === "object") return Object.keys(value).length > 0;
+  return true;
 }
 
 /**
@@ -39,28 +53,28 @@ export function collectUnsupportedFieldWarnings(
   serversByTarget: Record<IntegrationName, ResolvedMcpServer[]>,
   enabled: IntegrationName[],
 ): string[] {
-  const perField = new Map<string, Set<IntegrationName>>()
+  const perField = new Map<string, Set<IntegrationName>>();
 
   for (const integration of enabled) {
     for (const server of serversByTarget[integration] ?? []) {
       for (const [field, supportedBy] of Object.entries(FIELD_SUPPORT)) {
-        if (!isSet(server, field)) continue
-        if (supportedBy.includes(integration)) continue
-        if (REMOTE_ONLY_FIELDS.has(field) && server.transport === 'stdio') continue
+        if (!isSet(server, field)) continue;
+        if (supportedBy.includes(integration)) continue;
+        if (REMOTE_ONLY_FIELDS.has(field) && server.transport === "stdio") continue;
 
-        const key = `${server.name}\u0000${field}`
-        const targets = perField.get(key) ?? new Set<IntegrationName>()
-        targets.add(integration)
-        perField.set(key, targets)
+        const key = `${server.name}\u0000${field}`;
+        const targets = perField.get(key) ?? new Set<IntegrationName>();
+        targets.add(integration);
+        perField.set(key, targets);
       }
     }
   }
 
   return [...perField.entries()]
     .map(([key, targets]) => {
-      const [name, field] = key.split('\u0000')
-      const list = [...targets].sort((a, b) => a.localeCompare(b)).join(', ')
-      return `MCP server "${String(name)}": "${String(field)}" is not supported by ${list} and was left out of those configs.`
+      const [name, field] = key.split("\u0000");
+      const list = [...targets].sort((a, b) => a.localeCompare(b)).join(", ");
+      return `MCP server "${String(name)}": "${String(field)}" is not supported by ${list} and was left out of those configs.`;
     })
-    .sort((a, b) => a.localeCompare(b))
+    .sort((a, b) => a.localeCompare(b));
 }

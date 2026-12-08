@@ -21,18 +21,29 @@
   <img src="docs/screenshot.jpg" alt="agents start" width="860">
 </p>
 
+> [!NOTE]
+> **This is a fork.** `@qcksys/agent-cli` is maintained by qcksys and based on
+> [amtiYo/agents](https://github.com/amtiYo/agents) 0.9.4. It is published to npm and JSR
+> under its own name, and its changes do not flow back upstream automatically. Report
+> problems with this package in [qcksys/agent-cli](https://github.com/qcksys/agent-cli/issues).
+>
+> Differences from upstream are listed in the [changelog](CHANGELOG.md) from 0.9.5 on. The main ones:
+> the package is one bundled file with no runtime dependencies, it needs Node.js 26, Codex
+> configs for HTTP servers load again, and several Windows problems are fixed (npm-installed
+> CLIs, command paths, path output).
+
 ---
 
 ## The Problem
 
 Instructions converged on `AGENTS.md` and skills converged on `SKILL.md`. MCP server configuration did not. Every tool keeps its own file, in its own format, in its own place:
 
-| Format | Tools |
-|:--|:--|
-| TOML, `mcp_servers` tables | Codex (`.codex/config.toml`), Grok Build (`.grok/config.toml`) |
-| JSON, `mcpServers` key | Claude Code and Copilot CLI (`.mcp.json`), Claude Desktop (global), Gemini CLI (`.gemini/settings.json`), Cursor (`.cursor/mcp.json`), Antigravity (`.agents/mcp_config.json`), Devin Desktop (global), Devin CLI (`.devin/mcp_config.json`), Junie (`.junie/mcp/mcp.json`), Factory Droid (`.factory/mcp.json`) |
-| JSON, another key | Copilot VS Code (`servers`), OpenCode and Kilo (`mcp`), Amp (`amp.mcpServers`), Zed (`context_servers`) |
-| YAML | Goose (`extensions` in `~/.config/goose/config.yaml`) |
+| Format                     | Tools                                                                                                                                                                                                                                                                                                            |
+| :------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| TOML, `mcp_servers` tables | Codex (`.codex/config.toml`), Grok Build (`.grok/config.toml`)                                                                                                                                                                                                                                                   |
+| JSON, `mcpServers` key     | Claude Code and Copilot CLI (`.mcp.json`), Claude Desktop (global), Gemini CLI (`.gemini/settings.json`), Cursor (`.cursor/mcp.json`), Antigravity (`.agents/mcp_config.json`), Devin Desktop (global), Devin CLI (`.devin/mcp_config.json`), Junie (`.junie/mcp/mcp.json`), Factory Droid (`.factory/mcp.json`) |
+| JSON, another key          | Copilot VS Code (`servers`), OpenCode and Kilo (`mcp`), Amp (`amp.mcpServers`), Zed (`context_servers`)                                                                                                                                                                                                          |
+| YAML                       | Goose (`extensions` in `~/.config/goose/config.yaml`)                                                                                                                                                                                                                                                            |
 
 Add a server by hand and you write it 18 times, then watch the copies drift apart.
 
@@ -42,7 +53,7 @@ Add a server by hand and you write it 18 times, then watch the copies drift apar
 
 ## Quick Start
 
-This is the qcksys fork of [amtiYo/agents](https://github.com/amtiYo/agents). Both registries ship the same CLI.
+npm and JSR ship the same CLI. It needs Node.js 26 or later.
 
 ```bash
 # 1. Install
@@ -69,26 +80,26 @@ deno run -A jsr:@qcksys/agent-cli --help
 
 Eighteen tools. "Verified" means the tool's own CLI was run against the file this project writes; the rest follow vendor documentation and are worth reporting on if something is off.
 
-| Integration | `--llm` id | MCP config it writes | Skills | Verified |
-|:--|:--|:--|:--:|:--:|
-| Codex | `codex` | `.codex/config.toml` (managed block, project trust handled) | native | ✅ |
-| Claude Code | `claude` | `.mcp.json` project scope or CLI local/user scope, plus root `CLAUDE.md` wrapper | bridge | ✅ |
-| Claude Desktop | `claude_desktop` | global `claude_desktop_config.json`, stdio servers only | — | ✅ |
-| Gemini CLI | `gemini` | `.gemini/settings.json` | bridge | ✅ |
-| Cursor | `cursor` | `.cursor/mcp.json` + CLI enable | bridge | ✅ |
-| Copilot VS Code | `copilot_vscode` | `.vscode/mcp.json` | native | ✅ |
-| Copilot CLI | `copilot_cli` | `.mcp.json`, or `.github/mcp.json` | native | ✅ |
-| Antigravity | `antigravity` | `.agents/mcp_config.json` | flat copy | ✅ |
-| Devin Desktop (Windsurf) | `windsurf`, `devin_desktop` | global `~/.codeium/windsurf/mcp_config.json` | bridge | ✅ |
-| OpenCode | `opencode` | `opencode.json` (`mcp`, or `mcp.servers` for OpenCode 2) | native | ✅ |
-| Junie | `junie` | `.junie/mcp/mcp.json` | bridge | ✅ |
-| Grok Build | `grok` | `.grok/config.toml` (managed block, folder trust handled) | native | ✅ |
-| Amp | `amp` | `.amp/settings.json` (`amp.mcpServers`) | native | ✅ |
-| Factory Droid | `droid`, `factory` | `.factory/mcp.json` | native | ✅ |
-| Kilo | `kilo`, `kilocode` | `.kilo/kilo.jsonc` (`mcp`) | bridge | — |
-| Devin CLI | `devin` | `.devin/mcp_config.json` | native | ✅ |
-| Zed | `zed` | `.zed/settings.json` (`context_servers`) | native | — |
-| Goose | `goose` | `~/.config/goose/config.yaml` (`extensions`) | native | ✅ |
+| Integration              | `--llm` id                  | MCP config it writes                                                             |  Skills   | Verified |
+| :----------------------- | :-------------------------- | :------------------------------------------------------------------------------- | :-------: | :------: |
+| Codex                    | `codex`                     | `.codex/config.toml` (managed block, project trust handled)                      |  native   |    ✅    |
+| Claude Code              | `claude`                    | `.mcp.json` project scope or CLI local/user scope, plus root `CLAUDE.md` wrapper |  bridge   |    ✅    |
+| Claude Desktop           | `claude_desktop`            | global `claude_desktop_config.json`, stdio servers only                          |     —     |    ✅    |
+| Gemini CLI               | `gemini`                    | `.gemini/settings.json`                                                          |  bridge   |    ✅    |
+| Cursor                   | `cursor`                    | `.cursor/mcp.json` + CLI enable                                                  |  bridge   |    ✅    |
+| Copilot VS Code          | `copilot_vscode`            | `.vscode/mcp.json`                                                               |  native   |    ✅    |
+| Copilot CLI              | `copilot_cli`               | `.mcp.json`, or `.github/mcp.json`                                               |  native   |    ✅    |
+| Antigravity              | `antigravity`               | `.agents/mcp_config.json`                                                        | flat copy |    ✅    |
+| Devin Desktop (Windsurf) | `windsurf`, `devin_desktop` | global `~/.codeium/windsurf/mcp_config.json`                                     |  bridge   |    ✅    |
+| OpenCode                 | `opencode`                  | `opencode.json` (`mcp`, or `mcp.servers` for OpenCode 2)                         |  native   |    ✅    |
+| Junie                    | `junie`                     | `.junie/mcp/mcp.json`                                                            |  bridge   |    ✅    |
+| Grok Build               | `grok`                      | `.grok/config.toml` (managed block, folder trust handled)                        |  native   |    ✅    |
+| Amp                      | `amp`                       | `.amp/settings.json` (`amp.mcpServers`)                                          |  native   |    ✅    |
+| Factory Droid            | `droid`, `factory`          | `.factory/mcp.json`                                                              |  native   |    ✅    |
+| Kilo                     | `kilo`, `kilocode`          | `.kilo/kilo.jsonc` (`mcp`)                                                       |  bridge   |    —     |
+| Devin CLI                | `devin`                     | `.devin/mcp_config.json`                                                         |  native   |    ✅    |
+| Zed                      | `zed`                       | `.zed/settings.json` (`context_servers`)                                         |  native   |    —     |
+| Goose                    | `goose`                     | `~/.config/goose/config.yaml` (`extensions`)                                     |  native   |    ✅    |
 
 **Skills column.** `bridge` means a symlink from the tool's directory to `.agents/skills` (a copy where symlinks are unavailable). `native` means the tool reads `.agents/skills` itself, so nothing is created. `—` means the tool's project-level skill location is not implemented here.
 
@@ -141,62 +152,62 @@ your-project/
 
 ### Setup & Sync
 
-| Command | Description |
-|:--------|:------------|
-| `agents start` | Interactive setup: integrations, MCP servers, skills, first sync |
-| `agents init` | Scaffold `.agents/` without the wizard |
-| `agents sync` | Regenerate and materialize all tool configs |
-| `agents sync --check` | Read-only drift check, exits `2` when out of sync |
-| `agents sync --profile ci` | Sync one profile without changing the active one |
-| `agents watch` | Auto-sync on `.agents/` changes |
+| Command                    | Description                                                      |
+| :------------------------- | :--------------------------------------------------------------- |
+| `agents start`             | Interactive setup: integrations, MCP servers, skills, first sync |
+| `agents init`              | Scaffold `.agents/` without the wizard                           |
+| `agents sync`              | Regenerate and materialize all tool configs                      |
+| `agents sync --check`      | Read-only drift check, exits `2` when out of sync                |
+| `agents sync --profile ci` | Sync one profile without changing the active one                 |
+| `agents watch`             | Auto-sync on `.agents/` changes                                  |
 
 ### Diagnostics
 
-| Command | Description |
-|:--------|:------------|
-| `agents status` | Integrations, MCP servers, file states, live probes |
-| `agents doctor` | Validate configs and report problems |
-| `agents doctor --fix` | Apply the fixes it can make safely |
-| `agents update` | Check npm for a newer CLI |
+| Command               | Description                                         |
+| :-------------------- | :-------------------------------------------------- |
+| `agents status`       | Integrations, MCP servers, file states, live probes |
+| `agents doctor`       | Validate configs and report problems                |
+| `agents doctor --fix` | Apply the fixes it can make safely                  |
+| `agents update`       | Check npm for a newer CLI                           |
 
 ### MCP Servers
 
-| Command | Description |
-|:--------|:------------|
-| `agents mcp add <name\|url>` | Add a server interactively or from a URL |
-| `agents mcp import --file config.json` | Bulk import from JSON/JSONC |
-| `agents mcp list` | List configured servers |
-| `agents mcp remove <name>` | Remove a server |
-| `agents mcp test [--runtime]` | Validate definitions, optionally through tool CLIs |
-| `agents mcp budget` | Connect to each server and measure its context cost |
+| Command                                | Description                                         |
+| :------------------------------------- | :-------------------------------------------------- |
+| `agents mcp add <name\|url>`           | Add a server interactively or from a URL            |
+| `agents mcp import --file config.json` | Bulk import from JSON/JSONC                         |
+| `agents mcp list`                      | List configured servers                             |
+| `agents mcp remove <name>`             | Remove a server                                     |
+| `agents mcp test [--runtime]`          | Validate definitions, optionally through tool CLIs  |
+| `agents mcp budget`                    | Connect to each server and measure its context cost |
 
 ### Profiles
 
-| Command | Description |
-|:--------|:------------|
-| `agents profile set ci --server docs --server git` | Create or replace a profile |
-| `agents profile use ci` | Activate a profile and sync |
-| `agents profile use` | Clear the profile, back to every server |
-| `agents profile list` | Show profiles and the active one |
-| `agents profile remove ci` | Delete a profile |
+| Command                                            | Description                             |
+| :------------------------------------------------- | :-------------------------------------- |
+| `agents profile set ci --server docs --server git` | Create or replace a profile             |
+| `agents profile use ci`                            | Activate a profile and sync             |
+| `agents profile use`                               | Clear the profile, back to every server |
+| `agents profile list`                              | Show profiles and the active one        |
+| `agents profile remove ci`                         | Delete a profile                        |
 
 ### Plugins
 
-| Command | Description |
-|:--------|:------------|
-| `agents plugin export --name my-stack` | Build an Agent Plugins v1 package from `.agents` |
-| `agents plugin validate <dir>` | Check a package against the specification |
-| `agents plugin import <dir>` | Add a package's servers and skills to this project |
+| Command                                | Description                                        |
+| :------------------------------------- | :------------------------------------------------- |
+| `agents plugin export --name my-stack` | Build an Agent Plugins v1 package from `.agents`   |
+| `agents plugin validate <dir>`         | Check a package against the specification          |
+| `agents plugin import <dir>`           | Add a package's servers and skills to this project |
 
 ### Skills & Integrations
 
-| Command | Description |
-|:--------|:------------|
-| `agents skills list` | List skills found under `.agents/skills/` |
-| `agents connect --llm cursor,grok` | Enable integrations |
-| `agents disconnect --llm codex` | Disable integrations |
-| `agents reset` | Remove generated files, keep `.agents/` |
-| `agents reset --hard` | Full cleanup |
+| Command                            | Description                               |
+| :--------------------------------- | :---------------------------------------- |
+| `agents skills list`               | List skills found under `.agents/skills/` |
+| `agents connect --llm cursor,grok` | Enable integrations                       |
+| `agents disconnect --llm codex`    | Disable integrations                      |
+| `agents reset`                     | Remove generated files, keep `.agents/`   |
+| `agents reset --hard`              | Full cleanup                              |
 
 ### Global Mode
 
@@ -283,10 +294,10 @@ Values support `${VAR}` and `${VAR:-default}`, plus `${PROJECT_ROOT}`.
 
 ## Security
 
-| | What | Where |
-|:--|:-----|:------|
-| 🔓 | Server definitions, team config | `.agents/agents.json` — **committed** |
-| 🔒 | API keys, tokens, secrets | `.agents/local.json` — **gitignored** |
+|     | What                            | Where                                 |
+| :-- | :------------------------------ | :------------------------------------ |
+| 🔓  | Server definitions, team config | `.agents/agents.json` — **committed** |
+| 🔒  | API keys, tokens, secrets       | `.agents/local.json` — **gitignored** |
 
 - Secret-looking values are moved to `local.json` and replaced with `${PLACEHOLDER}` in `agents.json` when a server is added.
 - `agents doctor` warns about literal secrets in committed config.
@@ -300,6 +311,7 @@ Values support `${VAR}` and `${VAR:-default}`, plus `${PROJECT_ROOT}`.
 ## Team Workflow
 
 **Lead sets up the project:**
+
 ```bash
 agents start
 agents mcp add https://mcpservers.org/servers/context7-mcp
@@ -311,12 +323,14 @@ gets the tool configs locally. Switch `syncMode` to `commit-generated` if you wo
 commit `.mcp.json` and the rest for people who do not install the CLI.
 
 **New member onboards:**
+
 ```bash
 git clone <repo> && cd <repo>
 agents start        # keeps the committed config, writes local tool files
 ```
 
 **CI:**
+
 ```bash
 agents sync --check  # exits 2 when a tool config drifted from .agents/
 ```
@@ -378,4 +392,5 @@ Run any command. <code>.agents/agents.json</code> migrates from schema 3 to 4 au
 
 ## License
 
-Apache 2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
+Apache 2.0. See [LICENSE](LICENSE) and [NOTICE](NOTICE). The original work is by
+[amtiYo](https://github.com/amtiYo/agents); this fork keeps its license and notice.

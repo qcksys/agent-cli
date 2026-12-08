@@ -1,19 +1,19 @@
-import { pathExists, readJson, readTextOrEmpty, removeIfExists, writeJsonAtomic } from './fs.js'
-import { toChangedEntry, writeManagedFile } from './managedFiles.js'
-import { getProjectPaths } from './paths.js'
+import { pathExists, readJson, readTextOrEmpty, removeIfExists, writeJsonAtomic } from "./fs.js";
+import { toChangedEntry, writeManagedFile } from "./managedFiles.js";
+import { getProjectPaths } from "./paths.js";
 
 export interface ClaudeInstructionsState {
-  managed: boolean
+  managed: boolean;
 }
 
-const MANAGED_CLAUDE_MD_LINE = '@AGENTS.md'
+const MANAGED_CLAUDE_MD_LINE = "@AGENTS.md";
 
 export function buildClaudeInstructionsWrapper(): string {
-  return `${MANAGED_CLAUDE_MD_LINE}\n`
+  return `${MANAGED_CLAUDE_MD_LINE}\n`;
 }
 
 export function isClaudeInstructionsWrapper(content: string): boolean {
-  return normalizeClaudeInstructions(content) === MANAGED_CLAUDE_MD_LINE
+  return normalizeClaudeInstructions(content) === MANAGED_CLAUDE_MD_LINE;
 }
 
 export async function syncClaudeInstructions(args: {
@@ -23,73 +23,69 @@ export async function syncClaudeInstructions(args: {
   changed: string[];
   warnings: string[];
 }): Promise<void> {
-  const { enabled, projectRoot, check, changed, warnings } = args
-  const paths = getProjectPaths(projectRoot)
-  const state = await loadClaudeInstructionsState(
-    paths.generatedClaudeInstructionsState,
-  )
-  const hasAgentsInstructions = await pathExists(paths.rootAgentsMd)
-  const currentContent = await readTextOrEmpty(paths.rootClaudeMd)
-  const hasClaudeInstructions = currentContent.length > 0
-  const wrapperDetected = isClaudeInstructionsWrapper(currentContent)
+  const { enabled, projectRoot, check, changed, warnings } = args;
+  const paths = getProjectPaths(projectRoot);
+  const state = await loadClaudeInstructionsState(paths.generatedClaudeInstructionsState);
+  const hasAgentsInstructions = await pathExists(paths.rootAgentsMd);
+  const currentContent = await readTextOrEmpty(paths.rootClaudeMd);
+  const hasClaudeInstructions = currentContent.length > 0;
+  const wrapperDetected = isClaudeInstructionsWrapper(currentContent);
 
   if (!enabled) {
     const removed = await cleanupManagedClaudeInstructions({
       projectRoot,
       check,
       changed,
-    })
+    });
     if (!check && (removed || state.managed)) {
       await saveClaudeInstructionsState(paths.generatedClaudeInstructionsState, {
         managed: false,
-      })
+      });
     }
-    return
+    return;
   }
 
   if (!hasAgentsInstructions) {
     warnings.push(
-      'Claude integration is enabled but root AGENTS.md is missing; skipped CLAUDE.md wrapper sync.',
-    )
-    return
+      "Claude integration is enabled but root AGENTS.md is missing; skipped CLAUDE.md wrapper sync.",
+    );
+    return;
   }
 
   if (!hasClaudeInstructions || wrapperDetected) {
-    await writeManagedFile(
-      {
-        absolutePath: paths.rootClaudeMd,
-        content: buildClaudeInstructionsWrapper(),
-        projectRoot,
-        check,
-        changed
-      }
-    )
+    await writeManagedFile({
+      absolutePath: paths.rootClaudeMd,
+      content: buildClaudeInstructionsWrapper(),
+      projectRoot,
+      check,
+      changed,
+    });
     if (!check) {
       await saveClaudeInstructionsState(paths.generatedClaudeInstructionsState, {
         managed: true,
-      })
+      });
     }
-    return
+    return;
   }
 
   if (state.managed) {
     warnings.push(
-      'CLAUDE.md no longer matches the agents-managed wrapper; preserving custom content and stopping management.',
-    )
+      "CLAUDE.md no longer matches the agents-managed wrapper; preserving custom content and stopping management.",
+    );
     if (check) {
-      changed.push(toChangedEntry(projectRoot, paths.rootClaudeMd))
-      return
+      changed.push(toChangedEntry(projectRoot, paths.rootClaudeMd));
+      return;
     }
 
     await saveClaudeInstructionsState(paths.generatedClaudeInstructionsState, {
       managed: false,
-    })
-    return
+    });
+    return;
   }
 
   warnings.push(
-    'Found existing root CLAUDE.md with custom content; preserving it and skipping agents wrapper sync.',
-  )
+    "Found existing root CLAUDE.md with custom content; preserving it and skipping agents wrapper sync.",
+  );
 }
 
 export async function cleanupManagedClaudeInstructions(args: {
@@ -97,29 +93,27 @@ export async function cleanupManagedClaudeInstructions(args: {
   check: boolean;
   changed: string[];
 }): Promise<boolean> {
-  const { projectRoot, check, changed } = args
-  const paths = getProjectPaths(projectRoot)
-  const state = await loadClaudeInstructionsState(
-    paths.generatedClaudeInstructionsState,
-  )
-  const currentContent = await readTextOrEmpty(paths.rootClaudeMd)
+  const { projectRoot, check, changed } = args;
+  const paths = getProjectPaths(projectRoot);
+  const state = await loadClaudeInstructionsState(paths.generatedClaudeInstructionsState);
+  const currentContent = await readTextOrEmpty(paths.rootClaudeMd);
   if (!isClaudeInstructionsWrapper(currentContent)) {
     if (!check && state.managed) {
       await saveClaudeInstructionsState(paths.generatedClaudeInstructionsState, {
         managed: false,
-      })
+      });
     }
-    return false
+    return false;
   }
 
-  changed.push(toChangedEntry(projectRoot, paths.rootClaudeMd))
+  changed.push(toChangedEntry(projectRoot, paths.rootClaudeMd));
   if (!check) {
-    await removeIfExists(paths.rootClaudeMd)
+    await removeIfExists(paths.rootClaudeMd);
     await saveClaudeInstructionsState(paths.generatedClaudeInstructionsState, {
       managed: false,
-    })
+    });
   }
-  return true
+  return true;
 }
 
 export async function getClaudeInstructionsHealth(projectRoot: string): Promise<{
@@ -128,37 +122,35 @@ export async function getClaudeInstructionsHealth(projectRoot: string): Promise<
   isWrapper: boolean;
   managed: boolean;
 }> {
-  const paths = getProjectPaths(projectRoot)
+  const paths = getProjectPaths(projectRoot);
   const [hasAgents, state, currentContent] = await Promise.all([
     pathExists(paths.rootAgentsMd),
     loadClaudeInstructionsState(paths.generatedClaudeInstructionsState),
     readTextOrEmpty(paths.rootClaudeMd),
-  ])
+  ]);
 
-  const exists = currentContent.length > 0
-  const isWrapper = isClaudeInstructionsWrapper(currentContent)
+  const exists = currentContent.length > 0;
+  const isWrapper = isClaudeInstructionsWrapper(currentContent);
   return {
     exists,
     hasAgents,
     isWrapper,
     managed: isWrapper || state.managed,
-  }
+  };
 }
 
-async function loadClaudeInstructionsState(
-  statePath: string,
-): Promise<ClaudeInstructionsState> {
+async function loadClaudeInstructionsState(statePath: string): Promise<ClaudeInstructionsState> {
   if (!(await pathExists(statePath))) {
-    return { managed: false }
+    return { managed: false };
   }
 
   try {
-    const parsed = await readJson<ClaudeInstructionsState>(statePath)
+    const parsed = await readJson<ClaudeInstructionsState>(statePath);
     return {
       managed: parsed.managed === true,
-    }
+    };
   } catch {
-    return { managed: false }
+    return { managed: false };
   }
 }
 
@@ -166,9 +158,9 @@ async function saveClaudeInstructionsState(
   statePath: string,
   state: ClaudeInstructionsState,
 ): Promise<void> {
-  await writeJsonAtomic(statePath, state)
+  await writeJsonAtomic(statePath, state);
 }
 
 function normalizeClaudeInstructions(content: string): string {
-  return content.replaceAll('\r\n', '\n').trim()
+  return content.replaceAll("\r\n", "\n").trim();
 }

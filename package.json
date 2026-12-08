@@ -1,18 +1,19 @@
 {
   "name": "@qcksys/agent-cli",
   "version": "0.9.6",
-  "description": "One config to rule them all \u2014 sync MCP servers, skills and AGENTS.md across 18 AI coding tools, and package them as Agent Plugins.",
-  "main": "dist/cli.js",
+  "description": "One config to rule them all — sync MCP servers, skills and AGENTS.md across 18 AI coding tools, and package them as Agent Plugins.",
+  "main": "dist/cli.mjs",
   "scripts": {
     "prepare": "node scripts/pack-templates.mjs",
-    "prebuild": "node scripts/pack-templates.mjs",
-    "build": "node -e \"const fs=require('node:fs'); fs.rmSync('dist',{recursive:true,force:true})\" && tsc -p tsconfig.json",
-    "dev": "tsx src/cli.ts",
-    "lint": "eslint .",
-    "test": "vitest run",
-    "test:fast": "vitest run --exclude \"tests/**/*.integration.test.ts\"",
-    "test:integration": "vitest run integration.test.ts",
-    "prepack": "npm run build"
+    "build": "node scripts/pack-templates.mjs && vp pack",
+    "dev": "vpx src/cli.ts",
+    "check": "vp check",
+    "lint": "vp lint",
+    "fmt": "vp fmt",
+    "test": "vp test run",
+    "test:fast": "vp test run --exclude \"tests/**/*.integration.test.ts\"",
+    "test:integration": "vp test run integration.test.ts",
+    "prepack": "vp run build"
   },
   "bin": {
     "agents": "bin/agents"
@@ -20,13 +21,6 @@
   "files": [
     "bin/",
     "dist/",
-    "templates/",
-    "docs/",
-    "README.md",
-    "AGENTS.md",
-    "CHANGELOG.md",
-    "CONTRIBUTING.md",
-    "SECURITY.md",
     "LICENSE",
     "NOTICE"
   ],
@@ -77,24 +71,22 @@
   "license": "Apache-2.0",
   "type": "module",
   "engines": {
-    "node": ">=20.12.0"
-  },
-  "dependencies": {
-    "@clack/prompts": "^1.8.0",
-    "@iarna/toml": "^2.2.5",
-    "commander": "^14.0.3",
-    "jsonc-parser": "^3.3.1",
-    "picocolors": "^1.1.1",
-    "yaml": "^2.9.0"
+    "node": ">=26.0.0"
   },
   "devDependencies": {
-    "@types/node": "^25.9.6",
-    "@typescript-eslint/eslint-plugin": "^8.70.0",
-    "@typescript-eslint/parser": "^8.70.0",
-    "eslint": "^9.39.2",
-    "tsx": "^4.23.13",
-    "typescript": "^5.9.3",
-    "vite": "^6.4.6",
-    "vitest": "^4.1.12"
+    "@clack/prompts": "^1.9.0",
+    "@types/node": "^26.6.11",
+    "commander": "^15.1.0",
+    "jsonc-parser": "^3.3.1",
+    "picocolors": "^1.1.1",
+    "smol-toml": "^1.9.1",
+    "tsx": "^4.23.15",
+    "typescript": "^6.0.3",
+    "vite": "npm:@voidzero-dev/vite-plus-core@8.4.0",
+    "vite-plus": "1.9.0",
+    "yaml": "^2.9.1"
+  },
+  "overrides": {
+    "vite": "npm:@voidzero-dev/vite-plus-core@8.4.0"
   }
 }

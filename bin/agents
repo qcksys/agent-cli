@@ -1,21 +1,15 @@
 #!/usr/bin/env node
-import { spawnSync } from 'node:child_process'
-import { existsSync } from 'node:fs'
-import path from 'node:path'
-import { fileURLToPath, pathToFileURL } from 'node:url'
+import module from 'node:module'
 
-const __filename = fileURLToPath(import.meta.url)
-const __dirname = path.dirname(__filename)
-const root = path.resolve(__dirname, '..')
-const distCli = path.join(root, 'dist', 'cli.js')
+// Reuse V8's compiled code between runs: the bundle is parsed once, not on every command.
+module.enableCompileCache?.()
 
-if (!existsSync(distCli)) {
-  const build = spawnSync(process.execPath, ['node_modules/typescript/bin/tsc', '-p', 'tsconfig.json'], {
-    cwd: root,
-    stdio: 'inherit'
-  })
-  if (build.status !== 0) process.exit(build.status ?? 1)
+try {
+  await import('../dist/cli.mjs')
+} catch (error) {
+  if (error?.code === 'ERR_MODULE_NOT_FOUND' && String(error.message).includes('dist')) {
+    console.error('agents: dist/cli.mjs is missing. Run `vp run build` in this checkout first.')
+    process.exit(1)
+  }
+  throw error
 }
-
-// Load the CLI in this process instead of spawning a second Node for every command.
-await import(pathToFileURL(distCli).href)
