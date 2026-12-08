@@ -1,4 +1,5 @@
 import os from "node:os";
+import { spawnSync } from "node:child_process";
 import path from "node:path";
 import { mkdir, mkdtemp, readFile, rm, stat, utimes, writeFile } from "node:fs/promises";
 import { afterEach, describe, expect, it } from "vite-plus/test";
@@ -45,9 +46,12 @@ describe("sync lock", () => {
     const generatedDir = path.join(projectRoot, ".agents", "generated");
     const lockPath = path.join(generatedDir, "sync.lock");
     await mkdir(generatedDir, { recursive: true });
+    // The pid of a process that has already exited. A fixed number such as 99 can belong
+    // to a live process on a CI runner, and then the lock is rightly not taken over.
+    const deadPid = spawnSync(process.execPath, ["-e", ""]).pid;
     await writeFile(
       lockPath,
-      `${JSON.stringify({ pid: 99, startedAt: "2000-01-01T00:00:00.000Z" })}\n`,
+      `${JSON.stringify({ pid: deadPid, startedAt: "2000-01-01T00:00:00.000Z" })}\n`,
       "utf8",
     );
 
