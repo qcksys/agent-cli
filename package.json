@@ -1,7 +1,7 @@
 {
   "name": "@qcksys/agent-cli",
   "version": "0.10.0",
-  "description": "One config to rule them all — sync MCP servers, skills and AGENTS.md across 18 AI coding tools, and package them as Agent Plugins.",
+  "description": "One config to rule them all — sync MCP servers, skills and AGENTS.md across 19 AI coding tools, and package them as Agent Plugins.",
   "main": "dist/cli.mjs",
   "scripts": {
     "prepare": "node scripts/pack-templates.mjs",

@@ -243,6 +243,11 @@ export async function loadAgentsConfigDetailed(projectRoot: string): Promise<Loa
       antigravityGlobalSync: config.integrations?.options?.antigravityGlobalSync !== false,
       claudeScope: normalizeClaudeScope(config.integrations?.options?.claudeScope, projectRoot),
       copilotCliPath: normalizeCopilotCliPath(config.integrations?.options?.copilotCliPath),
+      // Kept as written: an invalid prefix fails the sync with a message instead of
+      // silently falling back to another namespace in a file shared with other projects.
+      ...(typeof config.integrations?.options?.jetbrainsAirPrefix === "string"
+        ? { jetbrainsAirPrefix: config.integrations.options.jetbrainsAirPrefix }
+        : {}),
     },
   };
 

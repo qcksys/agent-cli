@@ -53,6 +53,7 @@ import {
 import { syncClaude } from "../core/claudeSync.js";
 import { cleanupManagedClaudeInstructions } from "../core/claudeInstructions.js";
 import { cleanupManagedClaudeDesktopConfig } from "../core/claudeDesktop.js";
+import { cleanupJetbrainsAirConfig } from "../core/jetbrainsAir.js";
 import { cleanupVscodeSettingsIfManaged } from "../core/vscodeSettings.js";
 import { BRIDGE_MARKER_FILENAME, SKILL_BRIDGES } from "../core/skills.js";
 import * as ui from "../core/ui.js";
@@ -112,6 +113,14 @@ export async function runReset(options: ResetOptions): Promise<void> {
   if (claudeDesktopCleanup.warning) {
     warnings.push(claudeDesktopCleanup.warning);
   }
+  const jetbrainsAirCleanup = await cleanupJetbrainsAirConfig({
+    config: await loadAgentsConfig(projectRoot).catch(() => undefined),
+    projectRoot,
+    targetPath: paths.jetbrainsAirMcp,
+    statePath: paths.generatedJetbrainsAirState,
+  });
+  if (jetbrainsAirCleanup.removed) removed.push(jetbrainsAirCleanup.removed);
+  if (jetbrainsAirCleanup.warning) warnings.push(jetbrainsAirCleanup.warning);
 
   if (options.hard) {
     const vscodeSettingsRemoved = await cleanupVscodeSettingsIfManaged({

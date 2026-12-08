@@ -19,6 +19,7 @@ import {
   toManagedClaudeDesktopName,
 } from "../core/claudeDesktop.js";
 import { getWindsurfGlobalMcpPath } from "../core/windsurf.js";
+import { getJetbrainsAirPrefix } from "../core/jetbrainsAir.js";
 import { listOpencodeServerNames } from "../core/opencode.js";
 import { commandExists, runCommandAsync } from "../core/shell.js";
 import { getCodexTrustState, getGrokTrustState } from "../core/trust.js";
@@ -283,6 +284,16 @@ export async function runStatus(options: StatusOptions): Promise<void> {
         resolved.serversByTarget.grok.map((server) => server.name),
       );
     }
+    if (enabled.has("jetbrains_air")) {
+      probes.jetbrains_air = await probeJetbrainsAir(
+        paths.jetbrainsAirMcp,
+        toHomeRelativePath(paths.jetbrainsAirMcp),
+        () =>
+          resolved.serversByTarget.jetbrains_air.map(
+            (server) => getJetbrainsAirPrefix(config, options.projectRoot) + server.name,
+          ),
+      );
+    }
     if (enabled.has("goose")) {
       probes.goose = await probeGooseFile(
         paths.gooseConfig,
@@ -363,6 +374,7 @@ export async function runStatus(options: StatusOptions): Promise<void> {
       "devin",
       "zed",
       "goose",
+      "jetbrains_air",
       "skills_native",
     ];
     const compactProbes = compactProbeOrder
@@ -601,6 +613,21 @@ async function probeAntigravity(
   } catch {
     return `invalid ${label}`;
   }
+}
+
+/** Entries in JetBrains Air's user-wide file carry the project's prefix. */
+async function probeJetbrainsAir(
+  filePath: string,
+  label: string,
+  expectedServerNames: () => string[],
+): Promise<string> {
+  let expected: string[];
+  try {
+    expected = expectedServerNames();
+  } catch (error) {
+    return error instanceof Error ? error.message : String(error);
+  }
+  return probeMcpServersFile(filePath, label, "mcpServers", expected);
 }
 
 async function probeWindsurf(

@@ -87,6 +87,7 @@ project/
 | **Devin CLI**                | `.devin/mcp_config.json` (`mcpServers`)                                                                                                |
 | **Zed**                      | `.zed/settings.json` (`context_servers`), comments preserved                                                                           |
 | **Goose**                    | `~/.config/goose/config.yaml` (`extensions`), secrets as `env_keys`                                                                    |
+| **JetBrains Air**            | Global `~/.jetbrains/mcp/mcp.json` (`mcpServers`), entries under `jetbrainsAirPrefix`, preserving everything else                      |
 
 ### Files shared with the tool's own settings
 
@@ -223,6 +224,7 @@ Claude gives local scope precedence over project and user scope. See
 | **Devin CLI**     | Reads `.agents/skills/` directly                                                         |
 | **Zed**           | Reads `.agents/skills/` directly                                                         |
 | **Goose**         | Reads `.agents/skills/` directly                                                         |
+| **JetBrains Air** | Reads `.agents/skills/` directly                                                         |
 
 **Nested skills.** A grouping directory (`.agents/skills/group-a/deploy-flow/`) is discovered
 by this CLI and by most tools, but Zed only loads skills that sit directly under the skills
@@ -299,6 +301,13 @@ directory and are shared by every project on the machine. Entries this CLI write
 them are named `agents__<hash of the project path>__<server>`, so two projects that both
 define a server called `fetch` keep their own entry and `agents reset` in one of them
 does not remove the other's.
+
+JetBrains Air's `~/.jetbrains/mcp/mcp.json` uses the same derived prefix unless
+`integrations.options.jetbrainsAirPrefix` names one. It is owned by prefix rather than by a
+list of names: every entry that starts with it is replaced on each sync, so several
+checkouts of one repository can share a prefix and the last one to sync wins. The prefix
+must end with `-`, `_` or `.`. Changing it removes the entries of the old one, and turning
+the integration off removes them all.
 
 Project-local files keep the plain server name: nothing else writes them, and the name is
 what the tool shows to the model.
