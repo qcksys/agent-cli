@@ -62,6 +62,8 @@ import { buildKiloPayload } from "./kilo.js";
 import { buildDevinPayload } from "./devin.js";
 import { ZED_CONTEXT_SERVERS_KEY, buildZedPayload } from "./zed.js";
 import { buildGoosePayload } from "./goose.js";
+import { buildJetbrainsAirPayload } from "./jetbrainsAir.js";
+import { syncJetbrainsAir } from "../core/jetbrainsAir.js";
 import {
   readGooseDocument,
   readGooseExtensions,
@@ -514,6 +516,33 @@ export const INTEGRATION_SYNC_HOOKS: IntegrationSyncHook[] = [
     materializeWhenDisabled: true,
     materialize: async (context) => {
       await syncManagedGooseGlobal(context);
+    },
+  },
+  {
+    id: "jetbrains_air",
+    generatedPath: (paths) => paths.generatedJetbrainsAir,
+    buildGenerated: (servers) => {
+      const air = buildJetbrainsAirPayload(servers);
+      return {
+        content: `${JSON.stringify(air.payload, null, 2)}
+`,
+        warnings: air.warnings,
+      };
+    },
+    // The file is user-wide: turning the integration off has to take this project's
+    // entries back out of it.
+    materializeWhenDisabled: true,
+    materialize: async (context) => {
+      await syncJetbrainsAir({
+        enabled: context.enabled,
+        config: context.config,
+        projectRoot: context.projectRoot,
+        targetPath: context.paths.jetbrainsAirMcp,
+        statePath: context.paths.generatedJetbrainsAirState,
+        rawGenerated: context.generatedByIntegration.jetbrains_air ?? "",
+        check: context.check,
+        changed: context.changed,
+      });
     },
   },
 ];

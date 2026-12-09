@@ -4,7 +4,7 @@ Instructions for AI coding agents working on the `@qcksys/agent-cli` project.
 
 ## Project Overview
 
-**@qcksys/agent-cli** is a CLI tool that provides a practical standard layer for multi-LLM development. It solves the configuration fragmentation problem by syncing MCP servers, skills and instructions across 18 AI coding tools from a single source of truth, and packages the result as an Agent Plugins bundle.
+**@qcksys/agent-cli** is a CLI tool that provides a practical standard layer for multi-LLM development. It solves the configuration fragmentation problem by syncing MCP servers, skills and instructions across 19 AI coding tools from a single source of truth, and packages the result as an Agent Plugins bundle.
 
 **Key Principle:** One `.agents/` folder syncs to all tools. Add an MCP server once, it appears everywhere.
 
@@ -133,6 +133,8 @@ Each tool has a renderer that converts `.agents/agents.json` to tool-specific fo
 - **Kilo:** JSONC (`.kilo/kilo.jsonc`, key `mcp`)
 - **Zed:** JSONC (`.zed/settings.json`, key `context_servers`)
 - **Goose:** YAML (`~/.config/goose/config.yaml`, key `extensions`)
+- **JetBrains Air:** JSON (`~/.jetbrains/mcp/mcp.json`, key `mcpServers`), the Claude Code
+  definitions without `type`, under a per-project prefix
 
 Two renderers are shared: Codex and Grok use `renderMcpToml` with different options,
 OpenCode and Kilo use the same local/remote shape.

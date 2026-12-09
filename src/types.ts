@@ -18,7 +18,8 @@ export type IntegrationName =
   | "kilo"
   | "devin"
   | "zed"
-  | "goose";
+  | "goose"
+  | "jetbrains_air";
 export type SyncMode = "source-only" | "commit-generated";
 
 export type McpTransportType = "stdio" | "http" | "sse";
@@ -41,6 +42,12 @@ export interface AgentsConfig {
       antigravityGlobalSync: boolean;
       claudeScope: ClaudeScope;
       copilotCliPath: CopilotCliPath;
+      /**
+       * Prefix on every entry written into JetBrains Air's user-wide MCP file. Entries
+       * starting with it belong to this project and are replaced on every sync. Unset, it
+       * is derived from the project path.
+       */
+      jetbrainsAirPrefix?: string;
     };
   };
   syncMode: SyncMode;

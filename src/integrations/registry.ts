@@ -233,6 +233,15 @@ export const INTEGRATIONS: IntegrationDefinition[] = [
     nativeSkills: true,
     config: { pathKey: "gooseConfig", format: "yaml" },
   },
+  {
+    // Air in a JetBrains IDE. The standalone Air app reads the project .mcp.json, which
+    // the Claude Code integration writes. Entries carry a per-project prefix, so the file
+    // is cleaned by `agents reset` through its own routine rather than managedEntries.
+    id: "jetbrains_air",
+    label: "JetBrains Air",
+    nativeSkills: true,
+    config: { pathKey: "jetbrainsAirMcp", format: "json" },
+  },
 ];
 
 export const INTEGRATION_IDS: IntegrationName[] = INTEGRATIONS.map((item) => item.id);
@@ -289,6 +298,8 @@ export const INTEGRATION_ALIASES: Record<string, IntegrationName> = {
   factory: "droid",
   grok_build: "grok",
   kilocode: "kilo",
+  air: "jetbrains_air",
+  "jetbrains-air": "jetbrains_air",
 };
 
 /** Resolve a user-supplied integration name, accepting aliases. */

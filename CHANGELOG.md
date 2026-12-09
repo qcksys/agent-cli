@@ -7,7 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
-- No changes yet.
+### Added
+
+- JetBrains Air integration (`jetbrains_air`, alias `air`). It writes the Claude Code
+  server definitions, without `type`, into the user-wide `~/.jetbrains/mcp/mcp.json` that
+  Air reads inside a JetBrains IDE; the standalone Air app already reads the project
+  `.mcp.json`. Entries carry a per-project prefix, or the one set in
+  `integrations.options.jetbrainsAirPrefix`, and each sync replaces every entry with that
+  prefix while keeping the rest of the file. The file is written with private permissions
+  under a lock, `sync --check` and `watch` cover it, `agents reset` and turning the
+  integration off remove the entries, and a server on SSE, which Air does not support,
+  fails the Air sync with its name. Air reads `.agents/skills` itself, so no bridge is
+  created.
 
 ## [0.10.0] - 2026-12-08
 

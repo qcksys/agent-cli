@@ -38,14 +38,14 @@
 
 Instructions converged on `AGENTS.md` and skills converged on `SKILL.md`. MCP server configuration did not. Every tool keeps its own file, in its own format, in its own place:
 
-| Format                     | Tools                                                                                                                                                                                                                                                                                                            |
-| :------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| TOML, `mcp_servers` tables | Codex (`.codex/config.toml`), Grok Build (`.grok/config.toml`)                                                                                                                                                                                                                                                   |
-| JSON, `mcpServers` key     | Claude Code and Copilot CLI (`.mcp.json`), Claude Desktop (global), Gemini CLI (`.gemini/settings.json`), Cursor (`.cursor/mcp.json`), Antigravity (`.agents/mcp_config.json`), Devin Desktop (global), Devin CLI (`.devin/mcp_config.json`), Junie (`.junie/mcp/mcp.json`), Factory Droid (`.factory/mcp.json`) |
-| JSON, another key          | Copilot VS Code (`servers`), OpenCode and Kilo (`mcp`), Amp (`amp.mcpServers`), Zed (`context_servers`)                                                                                                                                                                                                          |
-| YAML                       | Goose (`extensions` in `~/.config/goose/config.yaml`)                                                                                                                                                                                                                                                            |
+| Format                     | Tools                                                                                                                                                                                                                                                                                                                                    |
+| :------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| TOML, `mcp_servers` tables | Codex (`.codex/config.toml`), Grok Build (`.grok/config.toml`)                                                                                                                                                                                                                                                                           |
+| JSON, `mcpServers` key     | Claude Code and Copilot CLI (`.mcp.json`), Claude Desktop (global), Gemini CLI (`.gemini/settings.json`), Cursor (`.cursor/mcp.json`), Antigravity (`.agents/mcp_config.json`), Devin Desktop (global), Devin CLI (`.devin/mcp_config.json`), Junie (`.junie/mcp/mcp.json`), Factory Droid (`.factory/mcp.json`), JetBrains Air (global) |
+| JSON, another key          | Copilot VS Code (`servers`), OpenCode and Kilo (`mcp`), Amp (`amp.mcpServers`), Zed (`context_servers`)                                                                                                                                                                                                                                  |
+| YAML                       | Goose (`extensions` in `~/.config/goose/config.yaml`)                                                                                                                                                                                                                                                                                    |
 
-Add a server by hand and you write it 18 times, then watch the copies drift apart.
+Add a server by hand and you write it 19 times, then watch the copies drift apart.
 
 `agents` keeps one source of truth in `.agents/` and materializes it for every tool you enable.
 
@@ -78,7 +78,7 @@ deno run -A jsr:@qcksys/agent-cli --help
 
 ## Supported Integrations
 
-Eighteen tools. "Verified" means the tool's own CLI was run against the file this project writes; the rest follow vendor documentation and are worth reporting on if something is off.
+Nineteen tools. "Verified" means the tool's own CLI was run against the file this project writes; the rest follow vendor documentation and are worth reporting on if something is off.
 
 | Integration              | `--llm` id                  | MCP config it writes                                                             |  Skills   | Verified |
 | :----------------------- | :-------------------------- | :------------------------------------------------------------------------------- | :-------: | :------: |
@@ -100,12 +100,15 @@ Eighteen tools. "Verified" means the tool's own CLI was run against the file thi
 | Devin CLI                | `devin`                     | `.devin/mcp_config.json`                                                         |  native   |    ✅    |
 | Zed                      | `zed`                       | `.zed/settings.json` (`context_servers`)                                         |  native   |    —     |
 | Goose                    | `goose`                     | `~/.config/goose/config.yaml` (`extensions`)                                     |  native   |    ✅    |
+| JetBrains Air            | `jetbrains_air`, `air`      | global `~/.jetbrains/mcp/mcp.json`, stdio and HTTP servers only                  |  native   |    —     |
 
 **Skills column.** `bridge` means a symlink from the tool's directory to `.agents/skills` (a copy where symlinks are unavailable). `native` means the tool reads `.agents/skills` itself, so nothing is created. `—` means the tool's project-level skill location is not implemented here.
 
 **Grok folder trust.** Grok ignores a project's MCP servers and its skills until the folder is trusted, and says nothing about it: `grok inspect` simply lists none. Trust lives in `~/.grok/trusted_folders.toml`, separate from `config.toml`. `agents doctor` reports an untrusted folder and `agents doctor --fix` records the trust.
 
 **Shared files.** `.mcp.json` is read by both Claude Code and Copilot CLI, so `agents` writes it once for both. A server targeted at only one of them is still visible to the other; the sync says so rather than pretending targets isolate it.
+
+**JetBrains Air.** Air inside a JetBrains IDE reads only the user-wide `~/.jetbrains/mcp/mcp.json`; the standalone Air app reads the project `.mcp.json`, which the Claude Code integration writes. Every entry this project writes starts with a prefix, `agents__<hash of the project path>__` by default. Set `integrations.options.jetbrainsAirPrefix` (for example `"my-repo-"`) to give every checkout of a repository the same names; the checkout that synced last then owns them. Each sync replaces all entries that start with the prefix and keeps the rest of the file. Air has no SSE support, so a server on that transport fails the Air sync with its name.
 
 **Goose secrets.** Goose reads credentials from the environment through `env_keys`, so values are never written into its config. The sync lists which variables have to exist in your shell.
 
@@ -219,7 +222,7 @@ agents connect -g --llm opencode,codex,grok
 agents sync -g
 ```
 
-Tools that only have a user-level config (Claude Desktop, Devin Desktop, Goose) are written there in both modes.
+Tools that only have a user-level config (Claude Desktop, Devin Desktop, Goose, JetBrains Air) are written there in both modes.
 
 ---
 

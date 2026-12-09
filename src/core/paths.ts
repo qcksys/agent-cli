@@ -94,6 +94,9 @@ export interface ProjectPaths {
   cursorSkillsBridge: string;
   windsurfSkillsBridge: string;
   kiloSkillsBridge: string;
+  jetbrainsAirMcp: string;
+  generatedJetbrainsAir: string;
+  generatedJetbrainsAirState: string;
 }
 
 /**
@@ -200,6 +203,14 @@ export function getGooseConfigPath(homeDir = getHomeDir()): string {
     return path.resolve(override.trim());
   }
   return path.join(getXdgConfigDir(homeDir), "goose", "config.yaml");
+}
+
+/**
+ * Resolve the MCP file JetBrains Air reads inside a JetBrains IDE
+ * (`~/.jetbrains/mcp/mcp.json`). It is user-wide in project and global mode alike.
+ */
+export function getJetbrainsAirMcpPath(homeDir = getHomeDir()): string {
+  return path.join(path.resolve(homeDir), ".jetbrains", "mcp", "mcp.json");
 }
 
 /**
@@ -365,5 +376,8 @@ export function getProjectPaths(projectRoot: string): ProjectPaths {
       [".kilo", "skills"],
       path.join(homeDir, ".kilo", "skills"),
     ),
+    jetbrainsAirMcp: getJetbrainsAirMcpPath(homeDir),
+    generatedJetbrainsAir: path.join(generatedDir, "jetbrains-air.mcp.json"),
+    generatedJetbrainsAirState: path.join(generatedDir, "jetbrains-air.state.json"),
   };
 }

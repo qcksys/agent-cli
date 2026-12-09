@@ -440,6 +440,10 @@ async function resolveIntegrationAccess(args: {
     summaries.junie = "project .junie/mcp/mcp.json + skills bridge";
   }
 
+  if (selectedIntegrations.includes("jetbrains_air")) {
+    summaries.jetbrains_air = `global ${toHomeRelativePath(paths.jetbrainsAirMcp)} (Air in JetBrains IDEs)`;
+  }
+
   return {
     integrationOptions,
     summaries,
@@ -457,6 +461,7 @@ function formatSummaryKey(key: string): string {
     windsurf: "Windsurf sync",
     opencode: "OpenCode sync",
     junie: "Junie sync",
+    jetbrains_air: "JetBrains Air sync",
   };
   return labels[key] ?? key;
 }
